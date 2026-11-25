@@ -22,6 +22,14 @@ export interface Cell {
   readonly col: number
 }
 
+/**
+ * Where this game's bonus pedestals are. The layout is drawn at random when a game is created,
+ * so every game has a different board. Keys are `row * GRID_SIZE + col`.
+ */
+export interface BoardLayout {
+  readonly bonuses: ReadonlyMap<number, Premium>
+}
+
 export interface BoardTile {
   readonly tile: Tile
   /** Who placed (or last stole) this tile. */
@@ -78,6 +86,8 @@ export type GameStatus = 'playing' | 'over'
 export interface GameState {
   readonly players: readonly [PlayerState, PlayerState]
   readonly board: Board
+  /** The randomly drawn bonus pedestals for this game. */
+  readonly layout: BoardLayout
   readonly bag: readonly Tile[]
   readonly pot: number
   readonly turn: PlayerId

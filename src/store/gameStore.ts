@@ -37,9 +37,15 @@ interface GameStore {
   /** The last move played, so the UI can celebrate it. Changes identity on every move. */
   lastEvent: GameEvent | null
   botThinking: boolean
+  /** When the current game began (ms since epoch), for the on-screen clock. */
+  startedAt: number
+  /** When the game ended (ms since epoch), freezing the clock; null while it is still running. */
+  endedAt: number | null
 
   init: () => Promise<void>
   newGame: () => void
+  /** Ends the game right now (the "סיום משחק" button); the higher score wins. */
+  endGame: () => void
   /** Starts a fresh game and leaves the menu. */
   startGame: () => void
   /** Back to the main menu; a game in progress stays available as "continue". */
@@ -56,6 +62,21 @@ interface GameStore {
   exchange: () => void
   pass: () => void
   runBotTurn: () => Promise<void>
+}
+
+const DIFFICULTY_KEY = 'oti-oti:difficulty'
+
+/**
+ * The difficulty the player picked last time, or "medium" on the first visit or if storage is unavailable.
+ */
+function readDifficulty(): Difficulty {
+  try {
+    const saved = window.localStorage.getItem(DIFFICULTY_KEY)
+    if (saved === 'easy' || saved === 'medium' || saved === 'hard') return saved
+  } catch {
+    // Storage blocked: fall back to the default.
+  }
+  return 'medium'
 }
 
 /** Bumped on every new game so a stale bot turn can't land in a fresh game. */
@@ -97,11 +118,13 @@ export const useGameStore = create<GameStore>((set, get) => {
     dict: null,
     loadError: null,
     game: null,
-    difficulty: 'medium',
-    botConfig: DIFFICULTIES.medium,
+    difficulty: readDifficulty(),
+    botConfig: DIFFICULTIES[readDifficulty()],
     lastEvent: null,
     botThinking: false,
     rejectCount: 0,
+    startedAt: Date.now(),
+    endedAt: null,
     ...idle,
 
     init: async () => {
@@ -115,7 +138,21 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     newGame: () => {
       epoch++
-      set({ game: createGame(newRng()), lastEvent: null, botThinking: false, ...idle })
+      set({
+        game: createGame(newRng()),
+        lastEvent: null,
+        botThinking: false,
+        startedAt: Date.now(),
+        endedAt: null,
+        ...idle,
+      })
+    },
+
+    endGame: () => {
+      const { game } = get()
+      if (game === null || game.status === 'over') return
+      epoch++ // a bot turn still in flight must not land after the game is over
+      set({ game: { ...game, status: 'over' }, botThinking: false, endedAt: Date.now(), ...idle })
     },
 
     startGame: () => {
@@ -127,7 +164,14 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     resumeGame: () => set({ screen: 'game' }),
 
-    setDifficulty: (difficulty) => set({ difficulty, botConfig: DIFFICULTIES[difficulty] }),
+    setDifficulty: (difficulty) => {
+      try {
+        window.localStorage.setItem(DIFFICULTY_KEY, difficulty)
+      } catch {
+        // The choice just won't be remembered.
+      }
+      set({ difficulty, botConfig: DIFFICULTIES[difficulty] })
+    },
 
     selectTile: (tileId) => set({ selectedTileId: get().selectedTileId === tileId ? null : tileId }),
 

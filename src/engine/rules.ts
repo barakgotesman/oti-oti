@@ -9,6 +9,7 @@ import { clearCells, emptyBoard, stealableWords, wordCells } from './grid'
 import { toDisplayWord } from './letters'
 import { resolvePlacement, type Resolution } from './placement'
 import { shuffle, type Rng } from './rng'
+import { randomLayout } from './constants'
 import { createBag } from './tiles'
 import type {
   Board,
@@ -45,6 +46,7 @@ export function createGame(rng: Rng, names: readonly [string, string] = ['אתה
   return {
     players: [player(0, a.rack), player(1, b.rack)],
     board: emptyBoard(),
+    layout: randomLayout(rng), // drawn after the racks, so a seed's tiles don't depend on the board
     bag: b.bag,
     pot: 0,
     turn: 0,
@@ -114,7 +116,7 @@ export function checkMove(
   }
   if (move.kind === 'steal' && rackTilesUsed.length === 0) return fail('בגניבה חייבים להוסיף אות מהמחסן')
 
-  const resolved = resolvePlacement(baseBoard, placements, dict)
+  const resolved = resolvePlacement(baseBoard, state.layout, placements, dict)
   if (!resolved.ok) return fail(resolved.reason)
 
   const isSteal = move.kind === 'steal'
@@ -164,6 +166,7 @@ function finishTurn(state: GameState, pending: Pending, event: GameEvent, passed
     event,
     state: {
       ...pending,
+      layout: state.layout,
       turn: otherPlayer(state.turn),
       turnNumber: state.turnNumber + 1,
       consecutivePasses,

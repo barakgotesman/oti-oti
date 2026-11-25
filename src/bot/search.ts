@@ -82,7 +82,7 @@ export function findPlays(state: GameState, dict: Dictionary, config: BotDifficu
           let onBoard = true
           for (let k = 0; k < length; k++) {
             const { row, col } = at(line, start + k)
-            if (!isPlayable(row, col)) onBoard = false
+            if (!isPlayable(state.layout, row, col)) onBoard = false
             const bt = boardTileAt(board, row, col)
             fixed.push(bt?.tile ?? null)
             if (bt !== null || touchesPerp(line, start + k)) anchored = true

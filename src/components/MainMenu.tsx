@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAudioStore, useSfx } from '../audio/sfx'
-import { DIFFICULTY_LABELS, type Difficulty } from '../bot/config'
+import { DIFFICULTY_HINTS, DIFFICULTY_LABELS, type Difficulty } from '../bot/config'
+import { useEscape } from './useEscape'
 import { normalize } from '../engine/letters'
 import { DISTRIBUTION } from '../engine/tiles'
 import type { BaseLetter, Premium, Tile } from '../engine/types'
@@ -91,7 +92,7 @@ export function BigLogo({ animated = false }: { animated?: boolean }) {
   ]
   let order = 0
   return (
-    <div className="flex flex-col gap-3" aria-label="אותי אותי" style={{ ['--tile' as string]: 'clamp(48px, 6.4vw, 84px)' }}>
+    <div className="flex flex-col gap-3" aria-label="אותי אותי" style={{ ['--tile' as string]: 'clamp(38px, min(6.4vw, 9.5vh), 84px)' }}>
       {rows.map(({ word, tilt }, row) => (
         <div key={row} className="flex gap-1.5" style={{ transform: `rotate(${tilt}deg)` }}>
           {Array.from(word).map((letter) => {
@@ -117,7 +118,7 @@ export function LoadingScreen() {
     <main className="menu">
       <div className="menu__stripe" aria-hidden="true" />
       <div className="menu__red" aria-hidden="true" />
-      <div className="relative z-10 flex min-h-screen flex-col items-center justify-center gap-8">
+      <div className="relative z-10 flex h-full flex-col items-center justify-center gap-8">
         <BigLogo animated />
         <p className="font-display text-2xl text-white [text-shadow:3px_3px_0_#000]" role="status">
           טוען מילון<span className="loading-dots" aria-hidden="true" />
@@ -130,15 +131,27 @@ export function LoadingScreen() {
 const RULES: readonly string[] = [
   'זה לוח אחד משותף: אתה והבוט בונים עליו מילים, כמו בתשבץ. הראשון מניח מילה שעוברת דרך אחד מארבעת כוכבי המרכז.',
   'גרור אותיות מהמחסן ללוח. כל מילה חדשה חייבת להיצמד לאותיות שכבר על הלוח, וכל המילים שנוצרות חייבות להיות במילון.',
-  'הלוח אינו ריבוע שטוח: סביב הגבול יש במות זהב קטנות עם פירות ויהלומים, וגם עליהן אפשר להניח אותיות (למשל להאריך מילה החוצה). דובדבן אות ×2, ענבים אות ×3, תפוח מילה ×2, אבטיח מילה ×3 — רק על אותיות חדשות.',
+  'הלוח אינו ריבוע שטוח: סביב הגבול יש במות זהב קטנות עם פירות ויהלומים, וגם עליהן אפשר להניח אותיות (למשל להאריך מילה החוצה). המיקום שלהן מוגרל מחדש בכל משחק, כך שהלוח תמיד שונה. דובדבן אות ×2, ענבים אות ×3, תפוח מילה ×2, אבטיח מילה ×3 — רק על אותיות חדשות.',
   'יהלום = קופה! כל מהלך מוסיף לקופה, ומי שמניח אות על יהלום לוקח את כולה.',
   'גניבת מילה: לחץ על מילה של הבוט שאין אחרת חוצה אותה. אותיותיה עולות אליך, מוסיפים אות אחת לפחות מהמחסן, מסדרים מחדש (אפשר גם בסדר אחר) ומניחים בכל מקום חוקי. יש בונוס על גניבה.',
   'מניחים כל 7 האותיות במהלך אחד? בונוס ענק. המשחק נגמר כשהשקית ריקה, או אחרי ארבעה דילוגים ברצף.',
 ]
 
+/**
+ * "How to play" dialog. Closes on Escape, on the backdrop, or with its buttons.
+ *
+ * @param props.onClose Called when the player dismisses the dialog.
+ */
 function RulesDialog({ onClose }: { onClose: () => void }) {
+  useEscape(onClose)
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-30 flex items-center justify-center bg-black/70 p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="איך משחקים?"
+    >
       <div className="win max-h-[90vh] max-w-xl overflow-y-auto" onClick={(event) => event.stopPropagation()}>
         <div className="win__title">
           <span>איך משחקים?</span>
@@ -171,12 +184,19 @@ export function MainMenu() {
   const ready = store.dict !== null
   const inProgress = store.game !== null && store.game.status === 'playing'
 
+  // Keyboard-first: the main action is focused, so Enter starts (or resumes) the game.
+  const primaryRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (ready) primaryRef.current?.focus()
+  }, [ready])
+
   return (
     <main className="menu">
       <div className="menu__stripe" aria-hidden="true" />
       <div className="menu__red" aria-hidden="true" />
       <TitleBoard />
 
+      <div className="menu__scroll">
       <div className="menu__content">
         <BigLogo />
         <p className="font-display text-4xl text-white [text-shadow:3px_3px_0_#000]">משחק מילים</p>
@@ -187,6 +207,7 @@ export function MainMenu() {
         <div className="menu__buttons">
           {inProgress && (
             <button
+              ref={primaryRef}
               className="btn btn--go menu__btn"
               onClick={() => {
                 play('play')
@@ -197,6 +218,7 @@ export function MainMenu() {
             </button>
           )}
           <button
+            ref={inProgress ? undefined : primaryRef}
             className={`btn menu__btn ${inProgress ? 'btn--grey' : 'btn--go'}`}
             disabled={!ready}
             onClick={() => {
@@ -214,6 +236,7 @@ export function MainMenu() {
                 key={level}
                 role="radio"
                 aria-checked={store.difficulty === level}
+                title={DIFFICULTY_HINTS[level]}
                 className={`btn menu__pill ${store.difficulty === level ? '' : 'btn--grey'}`}
                 onClick={() => store.setDifficulty(level)}
               >
@@ -240,6 +263,7 @@ export function MainMenu() {
             קוד המקור
           </a>
         </p>
+      </div>
       </div>
 
       {showRules && <RulesDialog onClose={() => setShowRules(false)} />}

@@ -1,3 +1,5 @@
+import { useEscape } from './useEscape'
+
 interface CreditEntry {
   readonly name: string
   readonly what: string
@@ -50,8 +52,15 @@ interface CreditsDialogProps {
  * @param props.onClose Called when the player dismisses the dialog.
  */
 export function CreditsDialog({ onClose }: CreditsDialogProps) {
+  useEscape(onClose)
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-30 flex items-center justify-center bg-black/70 p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="קרדיטים ורישיונות"
+    >
       <div className="win max-h-[90vh] max-w-2xl overflow-y-auto" onClick={(event) => event.stopPropagation()}>
         <div className="win__title">
           <span>קרדיטים ורישיונות</span>

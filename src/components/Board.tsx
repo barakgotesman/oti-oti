@@ -2,12 +2,14 @@ import { useDroppable } from '@dnd-kit/core'
 import { useMemo, useState } from 'react'
 import { GRID_SIZE, isPedestal, isPlayable, premiumAt } from '../engine/constants'
 import { cellKey, wordCells } from '../engine/grid'
-import type { Board as BoardModel, BoardTile, Placement, WordRef } from '../engine/types'
+import type { Board as BoardModel, BoardLayout, BoardTile, Placement, WordRef } from '../engine/types'
 import { PixelIcon } from './PixelIcon'
 import { DraggableTile, TileView } from './Tile'
 
 interface BoardProps {
   board: BoardModel
+  /** This game's randomly drawn bonus pedestals. */
+  layout: BoardLayout
   pending: readonly Placement[]
   /** Whether the tiles resting on the board form a legal move right now. */
   pendingOk: boolean
@@ -23,6 +25,7 @@ interface BoardProps {
 }
 
 interface CellProps {
+  layout: BoardLayout
   row: number
   col: number
   boardTile: BoardTile | null
@@ -41,14 +44,14 @@ interface CellProps {
 }
 
 function BoardCell(props: CellProps) {
-  const { row, col, boardTile, pending, final, steal, hot } = props
-  const premium = premiumAt(row, col)
+  const { layout, row, col, boardTile, pending, final, steal, hot } = props
+  const premium = premiumAt(layout, row, col)
   const occupied = boardTile !== null
   const { setNodeRef, isOver } = useDroppable({ id: `cell-${row}-${col}`, data: { row, col }, disabled: occupied })
 
   const classes = [
     'cell',
-    isPedestal(row, col) ? 'cell--pedestal' : premium ? `cell--${premium.toLowerCase()}` : '',
+    isPedestal(layout, row, col) ? 'cell--pedestal' : premium ? `cell--${premium.toLowerCase()}` : '',
     isOver && !occupied ? 'cell--over' : '',
     props.fired ? 'cell--fired' : '',
     props.last ? 'cell--last' : '',
@@ -95,7 +98,7 @@ function BoardCell(props: CellProps) {
 }
 
 export function Board(props: BoardProps) {
-  const { board, pending, stealable } = props
+  const { board, layout, pending, stealable } = props
   const [hover, setHover] = useState<WordRef | null>(null)
   const hotCells = useMemo(
     () => new Set(hover === null ? [] : wordCells(hover).map((c) => cellKey(c.row, c.col))),
@@ -111,10 +114,11 @@ export function Board(props: BoardProps) {
         const row = Math.floor(i / GRID_SIZE)
         const col = i % GRID_SIZE
         const key = cellKey(row, col)
-        if (!isPlayable(row, col)) return null
+        if (!isPlayable(layout, row, col)) return null
         return (
           <BoardCell
             key={key}
+            layout={layout}
             row={row}
             col={col}
             boardTile={board[row][col]}

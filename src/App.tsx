@@ -10,11 +10,11 @@ import {
 } from '@dnd-kit/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { SfxProvider, useAudioStore, useSfx } from './audio/sfx'
-import { DIFFICULTY_LABELS, type Difficulty } from './bot/config'
 import { Board } from './components/Board'
-import { CreditsDialog, SOURCE_URL } from './components/Credits'
+import { CreditsDialog } from './components/Credits'
+import { InfoDialog, LettersDialog } from './components/Dialogs'
+import { PlayerPanel, TopBar } from './components/Hud'
 import { LoadingScreen, MainMenu } from './components/MainMenu'
-import { Logo, Scoreboard, Sidebar } from './components/Panels'
 import { Rack } from './components/Rack'
 import { TileView } from './components/Tile'
 import { RACK_SIZE } from './engine/constants'
@@ -37,9 +37,10 @@ function Game() {
   const play = useSfx()
   const muted = useAudioStore((s) => s.muted)
   const toggleMuted = useAudioStore((s) => s.toggleMuted)
-  const [dragging, setDragging] = useState<Tile | null>(null)
+  /** The tile being dragged and its on-screen size, so the floating copy matches the original exactly. */
+  const [dragging, setDragging] = useState<{ tile: Tile; size: number } | null>(null)
   const [shaking, setShaking] = useState(false)
-  const [showCredits, setShowCredits] = useState(false)
+  const [dialog, setDialog] = useState<'letters' | 'info' | 'credits' | null>(null)
 
   useEffect(() => {
     void store.init()
@@ -88,7 +89,7 @@ function Game() {
     [game, dict, pending, lift],
   )
 
-  // Enter plays, Escape takes everything back.
+  // Enter ends the turn (submits the tiles on the board), Escape takes everything back.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return
@@ -106,13 +107,14 @@ function Game() {
   if (!splashDone || !dict) return <LoadingScreen />
   if (store.screen === 'menu' || !game) return <MainMenu />
 
-
   const board = visibleBoard(game, lift)
   const hand = handTiles(game, lift)
   const pendingIds = new Set(pending.map((p) => p.tile.id))
   const tray = hand.filter((t) => !pendingIds.has(t.id))
   const liftedIds = new Set(lift?.tiles.map((t) => t.id) ?? [])
   const myTurn = game.turn === HUMAN && game.status === 'playing'
+  const me = game.players[HUMAN]
+  const bot = game.players[BOT]
   const pendingCells = new Set(pending.map((p) => cellKey(p.row, p.col)))
 
   const finalCells = finalLetterCells(
@@ -131,7 +133,11 @@ function Game() {
 
   const onDragStart = (event: DragStartEvent) => {
     const tileId = event.active.data.current?.tileId as number | undefined
-    setDragging(hand.find((t) => t.id === tileId) ?? null)
+    const tile = hand.find((t) => t.id === tileId)
+    // The overlay lives outside .game, so it can't use the --cell/--tile variables: pass the measured size.
+    const grabbed = (event.activatorEvent.target as HTMLElement | null)?.closest('.tile')
+    const size = grabbed?.getBoundingClientRect().width ?? event.active.rect.current.initial?.width ?? 48
+    setDragging(tile ? { tile, size } : null)
     play('pickup')
   }
 
@@ -152,6 +158,9 @@ function Game() {
     if (store.clickCell(row, col)) play('snap')
   }
 
+  const stealing = lift !== null
+  const botRackCount = game.players[BOT].rack.length
+
   return (
     <DndContext
       sensors={sensors}
@@ -161,67 +170,45 @@ function Game() {
       onDragCancel={() => setDragging(null)}
     >
       <main className="game">
-        <header className="win game__top">
-          <div className="flex items-center justify-between gap-4 px-3 py-1">
-            <div className="flex items-center gap-6">
-              <Logo size={28} />
-              <p className="hidden font-display text-lg text-gold xl:block">בונים מילים, צוברים בונוס, גונבים מילים.</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <label className="flex items-center gap-2 text-sm">
-                <span>בוט:</span>
-                <select
-                  className="btn btn--grey"
-                  value={store.difficulty}
-                  onChange={(event) => store.setDifficulty(event.target.value as Difficulty)}
-                  aria-label="רמת קושי של הבוט"
-                >
-                  {(Object.keys(DIFFICULTY_LABELS) as Difficulty[]).map((level) => (
-                    <option key={level} value={level}>
-                      {DIFFICULTY_LABELS[level]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button className="btn btn--grey" onClick={toggleMuted} aria-pressed={muted}>
-                {muted ? '🔇 צליל כבוי' : '🔊 צליל'}
-              </button>
-              <button className="btn" onClick={store.newGame}>
-                משחק חדש
-              </button>
-              <button className="btn btn--grey" onClick={store.showMenu}>
-                תפריט ראשי
-              </button>
-            </div>
-          </div>
-          <div className="hazard" />
-        </header>
+        <TopBar
+          pot={game.pot}
+          moves={game.turnNumber - 1}
+          startedAt={store.startedAt}
+          endedAt={store.endedAt}
+          muted={muted}
+          myTurn={myTurn}
+          canExchange={game.bag.length >= RACK_SIZE}
+          onToggleMuted={toggleMuted}
+          onMenu={store.showMenu}
+          onExchange={store.exchange}
+          onLetters={() => setDialog('letters')}
+          onInfo={() => setDialog('info')}
+          onEndGame={store.endGame}
+        />
 
-        {/* Scores + rack on the right, the board filling the middle, log + legend on the left. */}
+        {/* Like the original: your panel (with your tiles) on the right, the bot's on the left, the board in the middle. */}
         <div className="game__body">
-          <aside className="game__side">
-            <Scoreboard game={game} botThinking={store.botThinking} />
+          <PlayerPanel title="שחקן א׳ · אתה" score={me.score} active={myTurn} wide>
             <Rack
               tiles={tray}
               liftedIds={liftedIds}
               selectedTileId={store.selectedTileId}
               preview={preview}
-              stealing={lift !== null}
+              stealing={stealing}
               myTurn={myTurn}
               hasPending={pending.length > 0}
-              canExchange={game.bag.length >= RACK_SIZE}
               shaking={shaking}
               onSelect={store.selectTile}
               onSubmit={store.submit}
               onRecall={store.recall}
-              onExchange={store.exchange}
               onPass={store.pass}
             />
-          </aside>
+          </PlayerPanel>
 
           <section className="game__center">
             <Board
               board={board}
+              layout={game.layout}
               pending={pending}
               pendingOk={preview.status === 'valid'}
               finalCells={finalCells}
@@ -235,17 +222,37 @@ function Game() {
             />
           </section>
 
-          <aside className="game__side">
-            <Sidebar log={game.log} onCredits={() => setShowCredits(true)} sourceUrl={SOURCE_URL} />
-          </aside>
+          <PlayerPanel title="שחקן ב׳ · הבוט" score={bot.score} active={!myTurn && game.status === 'playing'}>
+            <div className="pp__backs" aria-label={`${botRackCount} אותיות במחסן של הבוט`}>
+              {Array.from({ length: botRackCount }, (_, i) => (
+                <div key={i} className="tile tile--back" />
+              ))}
+            </div>
+            <p className={`pp__hint ${store.botThinking ? 'animate-pulse' : ''}`}>
+              {store.botThinking ? 'חושב…' : `${botRackCount} אותיות`}
+            </p>
+            <div className="pp__stat">
+              <span>בשקית</span>
+              <strong>{game.bag.length}</strong>
+            </div>
+          </PlayerPanel>
         </div>
       </main>
 
-      {showCredits && <CreditsDialog onClose={() => setShowCredits(false)} />}
+      {dialog === 'letters' && <LettersDialog onClose={() => setDialog(null)} />}
+      {dialog === 'info' && (
+        <InfoDialog log={game.log} onClose={() => setDialog(null)} onCredits={() => setDialog('credits')} />
+      )}
+      {dialog === 'credits' && <CreditsDialog onClose={() => setDialog(null)} />}
 
       <DragOverlay dropAnimation={null}>
         {dragging && (
-          <TileView tile={dragging} tone={liftedIds.has(dragging.id) ? 'lifted' : 'rack'} className="tile--overlay" />
+          <TileView
+            tile={dragging.tile}
+            tone={liftedIds.has(dragging.tile.id) ? 'lifted' : 'rack'}
+            className="tile--overlay"
+            style={{ ['--tile' as string]: `${dragging.size}px` }}
+          />
         )}
       </DragOverlay>
 

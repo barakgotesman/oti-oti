@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BOT_MEDIUM, DIFFICULTIES } from '../bot/config'
 import { chooseBotMove, findPlays } from '../bot/search'
 import { Dictionary } from '../dictionary'
-import { CENTER, GRID_SIZE, POT_ANTE, STEAL_BONUS, isCore, isPedestal, isPlayable, premiumAt } from './constants'
+import { BONUS_POOL, CENTER, GRID_SIZE, POT_ANTE, STEAL_BONUS, createLayout, isCore, isPedestal, isPlayable, premiumAt, randomLayout } from './constants'
 import { clearCells, emptyBoard, finalLetterCells, stealableWords } from './grid'
 import { displayLetter, normalize, toDisplayWord } from './letters'
 import { resolvePlacement } from './placement'
@@ -13,6 +13,15 @@ import { createBag, DISTRIBUTION } from './tiles'
 import type { BaseLetter, Board, Direction, GameState, Placement, PlayerId, Tile } from './types'
 
 const dict = new Dictionary(['שלום', 'מלך', 'אב', 'דג', 'דגל', 'ספר', 'בית', 'לב', 'לא', 'אל', 'גל', 'דל'])
+
+/** A fixed layout so scoring tests don't depend on the random board. */
+const LAYOUT = createLayout([
+  [0, 5, 'TW'],
+  [0, 8, 'GEM'],
+  [5, 11, 'TL'],
+  [11, 3, 'DL'],
+  [3, 0, 'DW'],
+])
 
 let nextId = 1000
 const tile = (letter: string, points = 1): Tile => ({ id: nextId++, letter: letter as BaseLetter, points })
@@ -35,6 +44,7 @@ function stateWith(board: Board, myRack: string, opts: { pot?: number; theirRack
   return {
     ...base,
     board,
+    layout: LAYOUT,
     pot: opts.pot ?? 0,
     players: [
       { ...base.players[0], rack: tiles(myRack) },
@@ -64,72 +74,94 @@ describe('tiles', () => {
 })
 
 describe('board shape', () => {
-  it('is a 10x10 core plus pedestals sticking out past the border', () => {
-    expect(isPlayable(0, 0)).toBe(false) // empty corner of the outer ring
-    expect(isPlayable(0, 4)).toBe(false) // outer ring without a pedestal
-    expect(isPlayable(0, 5)).toBe(true) // a pedestal
+  it('is a 10x10 core plus whichever pedestals the layout has', () => {
+    expect(isPlayable(LAYOUT, 0, 0)).toBe(false) // empty corner of the outer ring
+    expect(isPlayable(LAYOUT, 0, 4)).toBe(false) // outer ring without a pedestal
+    expect(isPlayable(LAYOUT, 0, 5)).toBe(true) // a pedestal in this layout
     expect(isCore(0, 5)).toBe(false)
-    expect(isPedestal(0, 5)).toBe(true)
-    expect(isPlayable(1, 1)).toBe(true)
-    expect(isPlayable(10, 10)).toBe(true)
+    expect(isPedestal(LAYOUT, 0, 5)).toBe(true)
+    expect(isPlayable(LAYOUT, 1, 1)).toBe(true)
+    expect(isPlayable(LAYOUT, 10, 10)).toBe(true)
     expect(isCore(11, 5)).toBe(false) // the core is exactly rows/cols 1..10
-    let pedestals = 0
-    for (let r = 0; r < GRID_SIZE; r++) for (let c = 0; c < GRID_SIZE; c++) if (isPedestal(r, c)) pedestals++
-    expect(pedestals).toBe(20)
   })
 
-  it('keeps the interior plain, with bonuses on the pedestals and four start stars in the middle', () => {
-    expect(premiumAt(2, 2)).toBeNull()
-    expect([premiumAt(5, 5), premiumAt(5, 6), premiumAt(6, 5), premiumAt(6, 6)]).toEqual(['START', 'START', 'START', 'START'])
-    // The four sides are rotations of each other.
-    expect([premiumAt(0, 5), premiumAt(5, 11), premiumAt(11, 6), premiumAt(6, 0)]).toEqual(['TW', 'TW', 'TW', 'TW'])
-    expect([premiumAt(0, 8), premiumAt(8, 11), premiumAt(11, 3), premiumAt(3, 0)]).toEqual(['GEM', 'GEM', 'GEM', 'GEM'])
+  it('keeps the interior plain, with bonuses on pedestals and four start stars in the middle', () => {
+    expect(premiumAt(LAYOUT, 2, 2)).toBeNull()
+    expect([premiumAt(LAYOUT, 5, 5), premiumAt(LAYOUT, 5, 6), premiumAt(LAYOUT, 6, 5), premiumAt(LAYOUT, 6, 6)]).toEqual(['START', 'START', 'START', 'START'])
+    expect([premiumAt(LAYOUT, 0, 5), premiumAt(LAYOUT, 0, 8)]).toEqual(['TW', 'GEM'])
+  })
+
+  it('draws a different, valid random layout for every game', () => {
+    const seen = new Set<string>()
+    for (let seed = 1; seed <= 30; seed++) {
+      const layout = randomLayout(mulberry32(seed))
+      const cells = [...layout.bonuses.entries()]
+      expect(cells).toHaveLength(BONUS_POOL.length)
+      expect(cells.map(([, premium]) => premium).sort()).toEqual([...BONUS_POOL].sort())
+      for (const [id] of cells) {
+        const row = Math.floor(id / GRID_SIZE)
+        const col = id % GRID_SIZE
+        expect(isCore(row, col)).toBe(false) // pedestals stand outside the border
+        expect(isPlayable(layout, row, col)).toBe(true)
+        expect(row === 0 || row === GRID_SIZE - 1 || col === 0 || col === GRID_SIZE - 1).toBe(true)
+        expect(cells.some(([other]) => other !== id && Math.abs(Math.floor(other / GRID_SIZE) - row) + Math.abs((other % GRID_SIZE) - col) <= 1)).toBe(false)
+      }
+      seen.add(JSON.stringify(cells))
+    }
+    expect(seen.size).toBeGreaterThan(25) // different seeds give different boards
+    expect(JSON.stringify([...randomLayout(mulberry32(5)).bonuses])).toBe(JSON.stringify([...randomLayout(mulberry32(5)).bonuses]))
+  })
+
+  it('gives each new game its own layout', () => {
+    const a = createGame(mulberry32(1)).layout
+    const b = createGame(mulberry32(2)).layout
+    expect(JSON.stringify([...a.bonuses])).not.toBe(JSON.stringify([...b.bonuses]))
   })
 
   it('lets the first word start on any of the four middle stars, doubling it only once', () => {
     const [a, b] = tiles('דג')
-    const lower = resolvePlacement(emptyBoard(), [at(CENTER + 1, CENTER, a), at(CENTER + 1, CENTER + 1, b)], dict)
+    const lower = resolvePlacement(emptyBoard(), LAYOUT, [at(CENTER + 1, CENTER, a), at(CENTER + 1, CENTER + 1, b)], dict)
     expect(lower.ok && lower.resolution.wordsScore).toBe(4) // (1+1) x2, even though it covers two stars
-    const missing = resolvePlacement(emptyBoard(), [at(CENTER - 1, CENTER, a), at(CENTER - 1, CENTER + 1, b)], dict)
+    const missing = resolvePlacement(emptyBoard(), LAYOUT, [at(CENTER - 1, CENTER, a), at(CENTER - 1, CENTER + 1, b)], dict)
     expect(missing.ok).toBe(false)
   })
 
   it('rejects tiles placed in the empty part of the outer ring', () => {
     const [a, b] = tiles('אב')
-    expect(resolvePlacement(emptyBoard(), [at(0, 0, a), at(0, 1, b)], dict).ok).toBe(false)
+    expect(resolvePlacement(emptyBoard(), LAYOUT, [at(0, 0, a), at(0, 1, b)], dict).ok).toBe(false)
   })
 })
 
 describe('resolvePlacement', () => {
   it('requires the first word to cover the star', () => {
     const [d, g] = tiles('דג')
-    const off = resolvePlacement(emptyBoard(), [at(3, 3, d), at(3, 4, g)], dict)
+    const off = resolvePlacement(emptyBoard(), LAYOUT, [at(3, 3, d), at(3, 4, g)], dict)
     expect(off.ok).toBe(false)
-    const on = resolvePlacement(emptyBoard(), [at(CENTER, CENTER, d), at(CENTER, CENTER + 1, g)], dict)
+    const on = resolvePlacement(emptyBoard(), LAYOUT, [at(CENTER, CENTER, d), at(CENTER, CENTER + 1, g)], dict)
     expect(on.ok).toBe(true)
   })
 
   it('doubles the first word on the star', () => {
     const [d, g] = tiles('דג')
-    const result = resolvePlacement(emptyBoard(), [at(CENTER, CENTER, d), at(CENTER, CENTER + 1, g)], dict)
+    const result = resolvePlacement(emptyBoard(), LAYOUT, [at(CENTER, CENTER, d), at(CENTER, CENTER + 1, g)], dict)
     expect(result.ok && result.resolution.wordsScore).toBe(4)
   })
 
   it('rejects gaps and non-dictionary words', () => {
     const [a, b] = tiles('אב')
-    expect(resolvePlacement(emptyBoard(), [at(CENTER, 5, a), at(CENTER, 7, b)], dict).ok).toBe(false)
+    expect(resolvePlacement(emptyBoard(), LAYOUT, [at(CENTER, 5, a), at(CENTER, 7, b)], dict).ok).toBe(false)
     const [x, y] = tiles('בב')
-    expect(resolvePlacement(emptyBoard(), [at(CENTER, CENTER, x), at(CENTER, CENTER + 1, y)], dict).ok).toBe(false)
+    expect(resolvePlacement(emptyBoard(), LAYOUT, [at(CENTER, CENTER, x), at(CENTER, CENTER + 1, y)], dict).ok).toBe(false)
   })
 
   it('must connect to the board and validate every cross-word', () => {
     const { board } = put(emptyBoard(), CENTER, CENTER, 'across', 'דג', 1)
     const [l] = tiles('ל')
-    expect(resolvePlacement(board, [at(0, 0, l)], dict).ok).toBe(false) // floating
-    const extend = resolvePlacement(board, [at(CENTER, CENTER + 2, l)], dict) // דג + ל = דגל
+    expect(resolvePlacement(board, LAYOUT, [at(0, 0, l)], dict).ok).toBe(false) // floating
+    const extend = resolvePlacement(board, LAYOUT, [at(CENTER, CENTER + 2, l)], dict) // דג + ל = דגל
     expect(extend.ok).toBe(true)
     const [a] = tiles('א')
-    const bad = resolvePlacement(board, [at(CENTER + 1, CENTER, a)], dict) // down: ד+א = "דא", not a word
+    const bad = resolvePlacement(board, LAYOUT, [at(CENTER + 1, CENTER, a)], dict) // down: ד+א = "דא", not a word
     expect(bad.ok).toBe(false)
   })
 
@@ -138,7 +170,7 @@ describe('resolvePlacement', () => {
     const { board } = put(emptyBoard(), CENTER, CENTER, 'across', 'דג', 1)
     const [l] = tiles('ל')
     // (7,9) holds no premium, so דגל scores the plain letters: 1+1+1.
-    const plain = resolvePlacement(board, [at(CENTER, CENTER + 2, l)], dict)
+    const plain = resolvePlacement(board, LAYOUT, [at(CENTER, CENTER + 2, l)], dict)
     expect(plain.ok && plain.resolution.wordsScore).toBe(3)
   })
 })

@@ -46,4 +46,11 @@ export const DIFFICULTY_LABELS: Readonly<Record<Difficulty, string>> = {
   hard: 'קשה',
 }
 
+/** Tooltip text explaining what each difficulty changes. */
+export const DIFFICULTY_HINTS: Readonly<Record<Difficulty, string>> = {
+  easy: 'הבוט משתמש רק במילים נפוצות, ומפספס הרבה גניבות',
+  medium: 'מילים נפוצות ופחות נפוצות, וגונב מדי פעם',
+  hard: 'כל המילים במילון, וגונב כמעט תמיד',
+}
+
 export const BOT_MEDIUM = DIFFICULTIES.medium

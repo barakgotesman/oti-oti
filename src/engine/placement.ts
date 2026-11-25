@@ -1,7 +1,7 @@
 import { GRID_SIZE, MIN_WORD_LENGTH, isPlayable, isStart, premiumAt } from './constants'
 import { inBounds, isBoardEmpty } from './grid'
 import { normalize, toDisplayWord } from './letters'
-import type { Board, Cell, Direction, Placement, Tile, WordLookup } from './types'
+import type { Board, BoardLayout, Cell, Direction, Placement, Tile, WordLookup } from './types'
 
 export interface WordCell extends Cell {
   readonly tile: Tile
@@ -36,12 +36,17 @@ const fail = (reason: string): ResolveResult => ({ ok: false, reason })
  * cross-word they touch, connect to the board (or cover the star on an empty board), and every
  * word must be in the dictionary. Pure: nothing is placed, the result describes the move.
  */
-export function resolvePlacement(board: Board, placements: readonly Placement[], dict: WordLookup): ResolveResult {
+export function resolvePlacement(
+  board: Board,
+  layout: BoardLayout,
+  placements: readonly Placement[],
+  dict: WordLookup,
+): ResolveResult {
   if (placements.length === 0) return fail('הנח אותיות על הלוח')
 
   const placed = new Map<number, Placement>()
   for (const p of placements) {
-    if (!inBounds(p.row, p.col) || !isPlayable(p.row, p.col)) return fail('התא מחוץ ללוח')
+    if (!inBounds(p.row, p.col) || !isPlayable(layout, p.row, p.col)) return fail('התא מחוץ ללוח')
     if (board[p.row][p.col] !== null) return fail('התא כבר תפוס')
     const key = p.row * GRID_SIZE + p.col
     if (placed.has(key)) return fail('שתי אותיות באותו תא')
@@ -118,13 +123,13 @@ export function resolvePlacement(board: Board, placements: readonly Placement[],
   for (const run of runs) {
     const text = run.map((cell) => cell.tile.letter).join('')
     if (!dict.has(normalize(text))) return fail(`"${toDisplayWord(text)}" לא נמצאת במילון`)
-    words.push({ text, cells: run, score: scoreRun(run) })
+    words.push({ text, cells: run, score: scoreRun(run, layout) })
   }
 
   const gems: Cell[] = []
   const premiumCells: Cell[] = []
   for (const p of placements) {
-    const premium = premiumAt(p.row, p.col)
+    const premium = premiumAt(layout, p.row, p.col)
     if (premium === null) continue
     premiumCells.push({ row: p.row, col: p.col })
     if (premium === 'GEM') gems.push({ row: p.row, col: p.col })
@@ -141,15 +146,16 @@ export function resolvePlacement(board: Board, placements: readonly Placement[],
  * tiles placed by this move. The four start stars together double a word once, not once each.
  *
  * @param run The word's cells in reading order.
+ * @param layout The game's bonus layout.
  */
-function scoreRun(run: readonly WordCell[]): number {
+function scoreRun(run: readonly WordCell[], layout: BoardLayout): number {
   let letters = 0
   let multiplier = 1
   let startUsed = false
   for (const cell of run) {
     let points = cell.tile.points
     if (cell.isNew) {
-      const premium = premiumAt(cell.row, cell.col)
+      const premium = premiumAt(layout, cell.row, cell.col)
       if (premium === 'DL') points *= 2
       else if (premium === 'TL') points *= 3
       else if (premium === 'DW') multiplier *= 2

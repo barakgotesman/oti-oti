@@ -1,9 +1,10 @@
-import type { Premium } from './types'
+import { shuffle, type Rng } from './rng'
+import type { BoardLayout, Cell, Premium } from './types'
 
 /**
- * The grid is 12x12 but not a flat square: a 10x10 core (rows/cols 1..10) plus bonus "pedestals"
- * that stick out past the border on every side, like the fruit and gems around the original board.
- * Everything else in the outer ring is not part of the board.
+ * The grid is 12x12 but not a flat square: a 10x10 core (rows/cols 1..10) plus a few bonus "pedestals"
+ * that stick out past the border, like the fruit and gems around the original board. Which outer
+ * squares carry a pedestal is drawn at random for every game; the rest of the outer ring is empty space.
  */
 export const GRID_SIZE = 12
 /** Top-left square of the 2x2 start block in the middle of the core. */
@@ -20,41 +21,46 @@ export const MAX_CONSECUTIVE_PASSES = 4
 
 const LAST = GRID_SIZE - 1
 
-/** Pedestals along the top edge (row 0); the other three sides are rotations of it. */
-const TOP_PEDESTALS: ReadonlyArray<readonly [Premium, number]> = [
-  ['DW', 1],
-  ['DL', 3],
-  ['TW', 5],
-  ['GEM', 8],
-  ['TL', 10],
-]
+/** The bonuses dealt onto the board each game: few on purpose, so each one matters. */
+export const BONUS_POOL: readonly Premium[] = ['GEM', 'GEM', 'TW', 'DW', 'DW', 'TL', 'DL', 'DL']
 
 const cellId = (row: number, col: number): number => row * GRID_SIZE + col
 
-const PREMIUM_BY_CELL: ReadonlyMap<number, Premium> = (() => {
-  const map = new Map<number, Premium>()
-  for (const [premium, col] of TOP_PEDESTALS) {
-    let [row, c] = [0, col]
-    for (let turn = 0; turn < 4; turn++) {
-      map.set(cellId(row, c), premium)
-      ;[row, c] = [c, LAST - row] // rotate 90 degrees around the board centre
-    }
+/**
+ * Builds a layout from explicit pedestal positions (used by tests and by the random generator).
+ *
+ * @param entries `[row, col, premium]` for every pedestal.
+ */
+export function createLayout(entries: Iterable<readonly [number, number, Premium]>): BoardLayout {
+  const bonuses = new Map<number, Premium>()
+  for (const [row, col, premium] of entries) bonuses.set(cellId(row, col), premium)
+  return { bonuses }
+}
+
+/** Every outer-ring square touching the core's edge (corners excluded): where a pedestal may stand. */
+function ringSlots(): Cell[] {
+  const slots: Cell[] = []
+  for (let i = 1; i < LAST; i++) {
+    slots.push({ row: 0, col: i }, { row: LAST, col: i }, { row: i, col: 0 }, { row: i, col: LAST })
   }
-  for (const row of [CENTER, CENTER + 1]) {
-    for (const col of [CENTER, CENTER + 1]) map.set(cellId(row, col), 'START')
-  }
-  return map
-})()
+  return slots
+}
 
 /**
- * Premium on a square, if any. The interior is plain apart from the four start stars; every other
- * bonus lives on a pedestal outside the border.
+ * Draws a fresh random board: the bonuses in BONUS_POOL go to random edge squares, never two side by side,
+ * with their types shuffled too. The same seed always gives the same board.
  *
- * @param row Grid row.
- * @param col Grid column.
+ * @param rng Source of randomness.
  */
-export function premiumAt(row: number, col: number): Premium | null {
-  return PREMIUM_BY_CELL.get(cellId(row, col)) ?? null
+export function randomLayout(rng: Rng): BoardLayout {
+  const chosen: Cell[] = []
+  for (const slot of shuffle(ringSlots(), rng)) {
+    if (chosen.length === BONUS_POOL.length) break
+    const touching = chosen.some((c) => Math.abs(c.row - slot.row) + Math.abs(c.col - slot.col) <= 1)
+    if (!touching) chosen.push(slot)
+  }
+  const types = shuffle(BONUS_POOL, rng)
+  return createLayout(chosen.map((c, i) => [c.row, c.col, types[i]] as const))
 }
 
 /**
@@ -64,7 +70,18 @@ export function premiumAt(row: number, col: number): Premium | null {
  * @param col Grid column.
  */
 export function isStart(row: number, col: number): boolean {
-  return PREMIUM_BY_CELL.get(cellId(row, col)) === 'START'
+  return (row === CENTER || row === CENTER + 1) && (col === CENTER || col === CENTER + 1)
+}
+
+/**
+ * Premium on a square, if any: the start stars, or a pedestal in this game's layout.
+ *
+ * @param layout The game's bonus layout.
+ * @param row Grid row.
+ * @param col Grid column.
+ */
+export function premiumAt(layout: BoardLayout, row: number, col: number): Premium | null {
+  return isStart(row, col) ? 'START' : (layout.bonuses.get(cellId(row, col)) ?? null)
 }
 
 /**
@@ -78,21 +95,24 @@ export function isCore(row: number, col: number): boolean {
 }
 
 /**
- * Whether a square is a bonus pedestal sticking out past the border.
+ * Whether a square is a bonus pedestal sticking out past the border in this game's layout.
  *
+ * @param layout The game's bonus layout.
  * @param row Grid row.
  * @param col Grid column.
  */
-export function isPedestal(row: number, col: number): boolean {
-  return !isCore(row, col) && PREMIUM_BY_CELL.has(cellId(row, col))
+export function isPedestal(layout: BoardLayout, row: number, col: number): boolean {
+  return !isCore(row, col) && layout.bonuses.has(cellId(row, col))
 }
 
 /**
- * Whether a tile may ever sit on this square: the core or a pedestal. The rest of the outer ring is empty space.
+ * Whether a tile may ever sit on this square: the core or one of this game's pedestals.
+ * The rest of the outer ring is empty space.
  *
+ * @param layout The game's bonus layout.
  * @param row Grid row.
  * @param col Grid column.
  */
-export function isPlayable(row: number, col: number): boolean {
-  return isCore(row, col) || isPedestal(row, col)
+export function isPlayable(layout: BoardLayout, row: number, col: number): boolean {
+  return isCore(row, col) || isPedestal(layout, row, col)
 }
