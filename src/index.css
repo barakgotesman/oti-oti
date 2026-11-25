@@ -413,24 +413,36 @@
     display: grid;
     grid-template-columns: calc(var(--cell) * var(--ring)) repeat(10, var(--cell)) calc(var(--cell) * var(--ring));
     grid-template-rows: calc(var(--cell) * var(--ring)) repeat(10, var(--cell)) calc(var(--cell) * var(--ring));
-    gap: 1px;
+    --bevel: max(2px, calc(var(--cell) * 0.09)); /* thickness of every cell and tile edge, scaled with the board */
+    gap: max(2px, calc(var(--cell) * 0.05));
     width: max-content;
     margin-inline: auto;
   }
   .board__frame {
     grid-area: 2 / 2 / 12 / 12;
-    background: var(--color-ocean-light);
+    background: #0b3a63;
     box-shadow:
-      0 0 0 5px var(--color-ink),
-      0 0 0 8px var(--color-gold),
-      9px 9px 0 8px rgb(0 0 0 / 0.5);
+      0 0 0 calc(var(--bevel) * 1.2) var(--color-ink),
+      0 0 0 calc(var(--bevel) * 1.9) var(--color-gold),
+      calc(var(--bevel) * 2) calc(var(--bevel) * 2) 0 calc(var(--bevel) * 1.9) rgb(0 0 0 / 0.5);
     pointer-events: none;
   }
+  /* Empty squares: dark teal blocks with a chunky bevel, light on the top-left and dark on the bottom-right. */
   .cell {
     position: relative;
     display: grid;
     place-items: center;
-    background: var(--color-ocean);
+    background: #1a5f94;
+    box-shadow:
+      inset var(--bevel) var(--bevel) 0 rgb(255 255 255 / 0.2),
+      inset calc(var(--bevel) * -1) calc(var(--bevel) * -1) 0 rgb(0 0 0 / 0.38);
+  }
+  /* Tiles on the board: thick bevel and a dark outline, like the chunky letter tiles in the original. */
+  .cell > .tile {
+    border-width: var(--bevel);
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.85),
+      calc(var(--bevel) * 0.5) calc(var(--bevel) * 0.5) 0 rgb(0 0 0 / 0.45);
   }
   /* Gold bonus pedestal sitting against the outside of the border, like the fruit on the original board. */
   .cell--pedestal {
@@ -441,9 +453,9 @@
     height: calc(var(--cell) * var(--ring));
     box-sizing: border-box;
     background: var(--color-gold);
-    border: 2px solid;
+    border: var(--bevel) solid;
     border-color: var(--color-gold-light) var(--color-gold-dark) var(--color-gold-dark) var(--color-gold-light);
-    box-shadow: 3px 3px 0 rgb(0 0 0 / 0.55);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.85), 3px 3px 0 rgb(0 0 0 / 0.55);
   }
   .cell--pedestal .cell__icon {
     width: 76%;
