@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAudioStore, useSfx } from '../audio/sfx'
 import { DIFFICULTY_HINTS, DIFFICULTY_LABELS, type Difficulty } from '../bot/config'
 import { useEscape } from './useEscape'
+import { GRID_SIZE, isPedestal, isPlayable, premiumAt, randomLayout } from '../engine/constants'
 import { normalize } from '../engine/letters'
+import { mulberry32 } from '../engine/rng'
 import { DISTRIBUTION } from '../engine/tiles'
-import type { BaseLetter, Premium, Tile } from '../engine/types'
+import type { BaseLetter, Tile } from '../engine/types'
 import { useGameStore } from '../store/gameStore'
 import { CreditsDialog, SOURCE_URL } from './Credits'
+import { Mascot } from './Mascot'
 import { PixelIcon } from './PixelIcon'
 import { TileView } from './Tile'
 
@@ -16,67 +19,66 @@ const tileFor = (letter: string, id: number): Tile => {
   return { id, letter: base, points: DISTRIBUTION[base].points }
 }
 
-/** Decorative crossword for the title screen, like the tilted board in the original Bonus. */
+/**
+ * The crossword shown on the title-screen board. Coordinates are the real board's (the core is rows and
+ * columns 1..10) and every word covers or crosses one of the four centre stars, like a real opening.
+ */
 const ART_WORDS: ReadonlyArray<{ word: string; row: number; col: number; dir: 'across' | 'down'; tone: 'silver' | 'bot' }> = [
-  { word: 'בונוס', row: 3, col: 2, dir: 'across', tone: 'silver' },
-  { word: 'הבל', row: 2, col: 2, dir: 'down', tone: 'bot' },
-  { word: 'אמנה', row: 1, col: 4, dir: 'down', tone: 'bot' },
-  { word: 'אותי', row: 1, col: 4, dir: 'across', tone: 'silver' },
-  { word: 'סוס', row: 3, col: 6, dir: 'down', tone: 'bot' },
-  { word: 'סוף', row: 5, col: 6, dir: 'across', tone: 'silver' },
+  { word: 'בונוס', row: 5, col: 2, dir: 'across', tone: 'silver' },
+  { word: 'הבל', row: 4, col: 2, dir: 'down', tone: 'bot' },
+  { word: 'אמנה', row: 3, col: 4, dir: 'down', tone: 'bot' },
+  { word: 'אותי', row: 3, col: 4, dir: 'across', tone: 'silver' },
+  { word: 'סוס', row: 5, col: 6, dir: 'down', tone: 'bot' },
+  { word: 'סוף', row: 7, col: 6, dir: 'across', tone: 'silver' },
 ]
 
-const ART_ICONS: ReadonlyArray<readonly [number, number, Premium]> = [
-  [0, 0, 'TW'],
-  [0, 9, 'TW'],
-  [6, 0, 'TW'],
-  [6, 9, 'TW'],
-  [0, 2, 'DL'],
-  [2, 7, 'TL'],
-  [4, 3, 'DW'],
-  [5, 1, 'GEM'],
-  [1, 8, 'GEM'],
-  [6, 4, 'DL'],
-]
-
-const ART_ROWS = 7
-const ART_COLS = 10
-
+/**
+ * The title-screen board art: the same board the game uses (framed 10x10 core, thick bevels, centre
+ * stars, bonus pedestals poking out past the border) with a crossword on it. The pedestals come from the
+ * game's own random layout generator, so the board looks a little different on every visit.
+ */
 function TitleBoard() {
-  const cells = new Map<string, { tile: Tile; tone: 'silver' | 'bot'; final: boolean }>()
-  let id = 0
-  for (const { word, row, col, dir, tone } of ART_WORDS) {
-    Array.from(word).forEach((letter, i) => {
-      const r = dir === 'down' ? row + i : row
-      const c = dir === 'across' ? col + i : col
-      cells.set(`${r},${c}`, { tile: tileFor(letter, id++), tone, final: false })
-    })
-  }
-  // Last letter of a horizontal word takes its final form, as on the real board.
-  for (const [key, cell] of cells) {
-    const [r, c] = key.split(',').map(Number)
-    const next = cells.has(`${r},${c + 1}`)
-    const prev = cells.has(`${r},${c - 1}`)
-    if (prev && !next) cell.final = true
-  }
-  const icons = new Map(ART_ICONS.map(([r, c, kind]) => [`${r},${c}`, kind]))
+  const layout = useMemo(() => randomLayout(mulberry32((Math.random() * 2 ** 32) >>> 0)), [])
+  const crossword = useMemo(() => {
+    const cells = new Map<string, { tile: Tile; tone: 'silver' | 'bot'; final: boolean }>()
+    let id = 0
+    for (const { word, row, col, dir, tone } of ART_WORDS) {
+      Array.from(word).forEach((letter, i) => {
+        const r = dir === 'down' ? row + i : row
+        const c = dir === 'across' ? col + i : col
+        cells.set(`${r},${c}`, { tile: tileFor(letter, id++), tone, final: false })
+      })
+    }
+    // The last letter of a horizontal word takes its final form, as on the real board.
+    for (const [key, cell] of cells) {
+      const [r, c] = key.split(',').map(Number)
+      if (cells.has(`${r},${c - 1}`) && !cells.has(`${r},${c + 1}`)) cell.final = true
+    }
+    return cells
+  }, [])
 
   return (
-    <div className="menu__board" aria-hidden="true">
-      {Array.from({ length: ART_ROWS * ART_COLS }, (_, i) => {
-        const key = `${Math.floor(i / ART_COLS)},${i % ART_COLS}`
-        const cell = cells.get(key)
-        const icon = icons.get(key)
-        return (
-          <div key={key} className="menu__cell">
-            {cell ? (
-              <TileView tile={cell.tile} final={cell.final} tone={cell.tone} />
-            ) : icon ? (
-              <PixelIcon kind={icon} className="menu__icon" />
-            ) : null}
-          </div>
-        )
-      })}
+    <div className="menu__art" aria-hidden="true">
+      <div className="board">
+        <div className="board__frame" />
+        {Array.from({ length: GRID_SIZE * GRID_SIZE }, (_, i) => {
+          const row = Math.floor(i / GRID_SIZE)
+          const col = i % GRID_SIZE
+          if (!isPlayable(layout, row, col)) return null
+          const premium = premiumAt(layout, row, col)
+          const entry = crossword.get(`${row},${col}`)
+          const kind = isPedestal(layout, row, col) ? 'cell--pedestal' : premium === 'START' ? 'cell--start' : ''
+          return (
+            <div key={`${row},${col}`} className={`cell ${kind}`} style={{ gridRow: row + 1, gridColumn: col + 1 }}>
+              {entry ? (
+                <TileView tile={entry.tile} final={entry.final} tone={entry.tone} />
+              ) : premium ? (
+                <PixelIcon kind={premium} className="cell__icon" />
+              ) : null}
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -92,7 +94,13 @@ export function BigLogo({ animated = false }: { animated?: boolean }) {
   ]
   let order = 0
   return (
-    <div className="flex flex-col gap-3" aria-label="אותי אותי" style={{ ['--tile' as string]: 'clamp(38px, min(6.4vw, 9.5vh), 84px)' }}>
+    <div
+      className={`menu__logo relative flex flex-col gap-3 ${animated ? 'menu__logo--animated' : ''}`}
+      aria-label="אותי אותי"
+      style={{ ['--tile' as string]: 'clamp(38px, min(6.4vw, 9.5vh), 84px)' }}
+    >
+      {/* The cat jester peeks over the corner of the logo, like the joker on the original title screen. */}
+      <Mascot crop="head" mood={animated ? 'cheer' : 'happy'} className="menu__mascot" size={96} />
       {rows.map(({ word, tilt }, row) => (
         <div key={row} className="flex gap-1.5" style={{ transform: `rotate(${tilt}deg)` }}>
           {Array.from(word).map((letter) => {
@@ -184,6 +192,26 @@ export function MainMenu() {
   const ready = store.dict !== null
   const inProgress = store.game !== null && store.game.status === 'playing'
 
+  // Clicking "new game" reveals the difficulty buttons; choosing one starts the game with that level.
+  const [choosing, setChoosing] = useState(false)
+  const startWith = (level: Difficulty) => {
+    store.setDifficulty(level)
+    play('play')
+    store.startGame()
+    setChoosing(false)
+  }
+  const dialogOpen = showRules || showCredits
+  useEffect(() => {
+    if (!choosing || dialogOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setChoosing(false)
+      primaryRef.current?.focus()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [choosing, dialogOpen])
+
   // Keyboard-first: the main action is focused, so Enter starts (or resumes) the game.
   const primaryRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -217,33 +245,38 @@ export function MainMenu() {
               המשך משחק
             </button>
           )}
-          <button
-            ref={inProgress ? undefined : primaryRef}
-            className={`btn menu__btn ${inProgress ? 'btn--grey' : 'btn--go'}`}
-            disabled={!ready}
-            onClick={() => {
-              play('play')
-              store.startGame()
-            }}
-          >
-            {ready ? 'משחק חדש נגד הבוט' : 'טוען מילון…'}
-          </button>
+          {/* "New game" opens the difficulty choice right next to it; picking a level starts the game. */}
+          <div className="menu__newgame">
+            <button
+              ref={inProgress ? undefined : primaryRef}
+              className={`btn menu__btn ${inProgress || choosing ? 'btn--grey' : 'btn--go'} ${choosing ? 'menu__btn--compact' : ''}`}
+              disabled={!ready}
+              aria-expanded={choosing}
+              onClick={() => {
+                play('turn')
+                setChoosing((open) => !open)
+              }}
+            >
+              {!ready ? 'טוען מילון…' : choosing ? 'משחק חדש' : 'משחק חדש נגד הבוט'}
+            </button>
 
-          <div className="menu__difficulty" role="radiogroup" aria-label="רמת קושי של הבוט">
-            <span className="text-sm text-white/80">רמת הבוט:</span>
-            {(Object.keys(DIFFICULTY_LABELS) as Difficulty[]).map((level) => (
-              <button
-                key={level}
-                role="radio"
-                aria-checked={store.difficulty === level}
-                title={DIFFICULTY_HINTS[level]}
-                className={`btn menu__pill ${store.difficulty === level ? '' : 'btn--grey'}`}
-                onClick={() => store.setDifficulty(level)}
-              >
-                {DIFFICULTY_LABELS[level]}
-              </button>
-            ))}
+            {choosing && (
+              <div className="menu__levels" role="group" aria-label="בחר רמת קושי כדי להתחיל">
+                {(Object.keys(DIFFICULTY_LABELS) as Difficulty[]).map((level) => (
+                  <button
+                    key={level}
+                    autoFocus={store.difficulty === level}
+                    title={DIFFICULTY_HINTS[level]}
+                    className={`btn menu__pill ${store.difficulty === level ? '' : 'btn--go'}`}
+                    onClick={() => startWith(level)}
+                  >
+                    {DIFFICULTY_LABELS[level]}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
+          {choosing && <p className="menu__levels-hint">בחר רמת קושי כדי להתחיל · Esc לביטול</p>}
 
           <button className="btn btn--grey menu__btn" onClick={() => setShowRules(true)}>
             איך משחקים?

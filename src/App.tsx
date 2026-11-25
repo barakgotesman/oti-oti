@@ -14,6 +14,7 @@ import { Board } from './components/Board'
 import { CreditsDialog } from './components/Credits'
 import { InfoDialog, LettersDialog } from './components/Dialogs'
 import { PlayerPanel, TopBar } from './components/Hud'
+import { Mascot, type MascotMood } from './components/Mascot'
 import { LoadingScreen, MainMenu } from './components/MainMenu'
 import { Rack } from './components/Rack'
 import { TileView } from './components/Tile'
@@ -161,6 +162,17 @@ function Game() {
   const stealing = lift !== null
   const botRackCount = game.players[BOT].rack.length
 
+  // The cat is the bot's face: it reacts to what just happened.
+  const botMood: MascotMood = store.botThinking
+    ? 'thinking'
+    : lastEvent?.kind === 'steal' && lastEvent.player === BOT
+      ? 'cheer'
+      : lastEvent?.kind === 'steal' && lastEvent.player === HUMAN
+        ? 'sad'
+        : 'happy'
+  const humanLeads = me.score > bot.score
+  const gameOverMood: MascotMood = me.score === bot.score ? 'wink' : humanLeads ? 'sad' : 'cheer'
+
   return (
     <DndContext
       sensors={sensors}
@@ -223,6 +235,7 @@ function Game() {
           </section>
 
           <PlayerPanel title="שחקן ב׳ · הבוט" score={bot.score} active={!myTurn && game.status === 'playing'}>
+            <Mascot crop="head" size={70} mood={botMood} title="חתול הליצן, היריב שלך" />
             <div className="pp__backs" aria-label={`${botRackCount} אותיות במחסן של הבוט`}>
               {Array.from({ length: botRackCount }, (_, i) => (
                 <div key={i} className="tile tile--back" />
@@ -263,6 +276,7 @@ function Game() {
               <span>המשחק נגמר</span>
             </div>
             <div className="win__body flex flex-col items-center gap-4 py-6">
+              <Mascot size={120} mood={gameOverMood} />
               <h2 className="font-display text-4xl text-gold">
                 {game.players[0].score === game.players[1].score
                   ? 'תיקו!'

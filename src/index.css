@@ -552,6 +552,21 @@
     margin-right: max(3vw, 20px);
     padding-block: 24px;
   }
+  .menu__logo {
+    margin-top: clamp(30px, 10vh, 96px); /* room for the cat peeking above the logo */
+  }
+  .menu__mascot {
+    position: absolute;
+    left: -6px;
+    top: calc(var(--tile) * -1.42);
+    z-index: 0;
+    width: auto;
+    height: calc(var(--tile) * 1.75);
+    filter: drop-shadow(3px 3px 0 rgb(0 0 0 / 0.35));
+  }
+  .menu__logo--animated .menu__mascot {
+    animation: mascot-bob 1.7s steps(8) infinite;
+  }
   .menu__logo-tile {
     font-size: calc(var(--tile) * 0.7);
   }
@@ -567,48 +582,53 @@
     display: flex;
     flex-direction: column;
     gap: clamp(8px, 1.4vh, 12px);
-    width: min(100%, 340px);
+    width: min(100%, 380px);
     margin-top: 4px;
   }
   .menu__btn {
     padding-block: clamp(7px, 1.2vh, 11px);
     font-size: 1.25rem;
   }
-  .menu__difficulty {
+  /* "New game" and, once it is clicked, the three difficulty buttons on the same row. */
+  .menu__newgame {
     display: flex;
-    align-items: center;
+    align-items: stretch;
     gap: 8px;
+  }
+  .menu__newgame > .menu__btn {
+    flex: 1;
+  }
+  .menu__newgame > .menu__btn--compact {
+    flex: 0 0 auto;
+    padding-inline: 12px;
+    font-size: 1.05rem;
+  }
+  .menu__levels {
+    display: flex;
+    flex: 1;
+    gap: 6px;
+    animation: levels-in 0.22s steps(4);
   }
   .menu__pill {
     flex: 1;
-    padding: 5px 8px;
-    font-size: 1rem;
+    padding: 5px 4px;
+    font-size: 1.05rem;
   }
-  .menu__board {
-    --cell: clamp(28px, 3.5vw, 48px);
+  .menu__levels-hint {
+    margin-top: -4px;
+    font-size: 0.8rem;
+    color: rgb(255 255 255 / 0.85);
+  }
+
+  /* The title-screen copy of the real board: same classes, same tile sizing rules, tilted a little. */
+  .menu__art {
+    --ring: 0.66;
+    --cell: clamp(26px, min(3.9vw, 7vh), 54px);
     position: absolute;
     left: 2vw;
     top: 50%;
-    display: grid;
-    grid-template-columns: repeat(10, var(--cell));
-    grid-auto-rows: var(--cell);
-    gap: 1px;
-    padding: 1px;
-    background: var(--color-ocean-light);
-    border: 5px solid var(--color-ink);
-    outline: 3px solid var(--color-gold);
-    box-shadow: 10px 10px 0 rgb(0 0 0 / 0.5);
-    transform: translateY(-46%) rotate(-24deg);
-    transform-origin: center;
-  }
-  .menu__cell {
-    display: grid;
-    place-items: center;
-    background: var(--color-ocean);
-  }
-  .menu__icon {
-    width: 62%;
-    height: 62%;
+    transform: translateY(-50%) rotate(-12deg);
+    pointer-events: none;
   }
 
   /* ---- misc UI ---- */
@@ -666,6 +686,14 @@
   0% { transform: translateY(-14px); }
   100% { transform: translateY(0); }
 }
+@keyframes mascot-bob {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-10px) rotate(3deg); }
+}
+@keyframes levels-in {
+  0% { opacity: 0; transform: translateX(14px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
 @keyframes tile-jump {
   0% { transform: translateY(0) scale(1, 1); animation-timing-function: ease-out; }
   6% { transform: translateY(0) scale(1.08, 0.88); animation-timing-function: ease-out; }
@@ -704,6 +732,8 @@
   .score-pop,
   .tile--hot,
   .tile--jump,
+  .menu__levels,
+  .menu__logo--animated .menu__mascot,
   .loading-dots::after,
   .shake {
     animation: none;
