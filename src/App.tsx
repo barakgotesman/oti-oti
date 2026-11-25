@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { SfxProvider, useAudioStore, useSfx } from './audio/sfx'
 import { DIFFICULTY_LABELS, type Difficulty } from './bot/config'
 import { Board } from './components/Board'
+import { CreditsDialog, SOURCE_URL } from './components/Credits'
 import { LoadingScreen, MainMenu } from './components/MainMenu'
 import { Logo, Scoreboard, Sidebar } from './components/Panels'
 import { Rack } from './components/Rack'
@@ -38,6 +39,7 @@ function Game() {
   const toggleMuted = useAudioStore((s) => s.toggleMuted)
   const [dragging, setDragging] = useState<Tile | null>(null)
   const [shaking, setShaking] = useState(false)
+  const [showCredits, setShowCredits] = useState(false)
 
   useEffect(() => {
     void store.init()
@@ -195,6 +197,17 @@ function Game() {
           <div className="hazard" />
         </header>
 
+        <footer className="mt-5 text-center text-xs text-white/80 [text-shadow:1px_1px_0_#000]">
+          בהשראת "בונוס" (מטח, 1993) ·{' '}
+          <button className="underline" onClick={() => setShowCredits(true)}>
+            קרדיטים ורישיונות
+          </button>{' '}
+          ·{' '}
+          <a className="underline" href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
+            קוד המקור
+          </a>
+        </footer>
+
         <div className="mt-5 grid items-start justify-center gap-5 xl:grid-cols-[250px_auto_290px]">
           <Scoreboard game={game} botThinking={store.botThinking} />
 
@@ -233,6 +246,8 @@ function Game() {
           <Sidebar log={game.log} />
         </div>
       </main>
+
+      {showCredits && <CreditsDialog onClose={() => setShowCredits(false)} />}
 
       <DragOverlay dropAnimation={null}>
         {dragging && (

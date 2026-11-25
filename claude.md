@@ -157,6 +157,25 @@ if __name__ == "__main__":
 
 ---
 
+## Licenses & Credits
+
+The game ships data derived from copyleft sources, so the public site must credit them and offer the source. (This is a working summary, not legal advice; re-check before a public release or any commercial use.)
+
+| Material | Used for | License | Obligation |
+|---|---|---|---|
+| **Hspell 1.4** (Nadav Har'El, Dan Kenigsberg) | Word list → `src/data/dictionary.json` | **AGPL-3.0** | Keep copyright/license notice; offer the corresponding source to every user of the web app (so the game code is published under AGPL too) |
+| **FrequencyWords** by Hermit Dave (OpenSubtitles-derived), `content/2018/he` | Frequency tiers | **CC BY-SA 4.0** (content) | Attribute; share derived data under the same license |
+| **Heebo**, **Secular One** (Google Fonts) | Typography | SIL OFL 1.1 | Credit; OFL fonts may not be sold standalone |
+| React, Vite, Tailwind CSS, Zustand, dnd-kit, use-sound / Howler.js | App code | MIT | Keep license notices (bundled automatically in `package-lock` deps) |
+| **Bonus (בונוס)**, Matach 1993 | Inspiration only (layout, theme) | Copyrighted | Do not ship its screenshots, sprites or sounds. `src/refs/` is local reference material and stays git-ignored. Say it is an independent tribute, not affiliated |
+| Sound effects, pixel sprites, tile art | In-game assets | Original, made for this project (`scripts/generate_sounds.py`, `PixelIcon.tsx`) | None |
+
+* **The web app must show credits:** a "קרדיטים ורישיונות" dialog (`src/components/Credits.tsx`) reachable from the main menu and from the in-game footer, listing every row above with its license and link, plus a **"קוד המקור"** link to the GitHub repository (the AGPL source offer).
+* **Keep it in sync:** whenever a dataset, font, library or asset is added/removed, update both the table above and the `CREDITS` list in `Credits.tsx` in the same change.
+* **Before publishing:** add a `LICENSE` file (AGPL-3.0) and a `NOTICE`/credits file to the repo, keep `data-raw/SOURCE.txt` accurate about how the dictionary was built, and make sure no copyrighted reference material (e.g. `src/refs/`) is tracked in git.
+
+---
+
 ## Git Workflow
 
 * **Remote:** `origin` → `https://github.com/barakgotesman/oti-oti.git`

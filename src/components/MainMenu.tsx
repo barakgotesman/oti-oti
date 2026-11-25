@@ -5,6 +5,7 @@ import { normalize } from '../engine/letters'
 import { DISTRIBUTION } from '../engine/tiles'
 import type { BaseLetter, Premium, Tile } from '../engine/types'
 import { useGameStore } from '../store/gameStore'
+import { CreditsDialog, SOURCE_URL } from './Credits'
 import { PixelIcon } from './PixelIcon'
 import { TileView } from './Tile'
 
@@ -166,6 +167,7 @@ export function MainMenu() {
   const muted = useAudioStore((s) => s.muted)
   const toggleMuted = useAudioStore((s) => s.toggleMuted)
   const [showRules, setShowRules] = useState(false)
+  const [showCredits, setShowCredits] = useState(false)
   const ready = store.dict !== null
   const inProgress = store.game !== null && store.game.status === 'playing'
 
@@ -228,10 +230,20 @@ export function MainMenu() {
           </button>
         </div>
 
-        <p className="mt-2 text-xs text-white/70">גרסת POC · בהשראת המשחק "בונוס" מ-1993</p>
+        <p className="mt-2 text-xs text-white/80">
+          גרסת POC · בהשראת המשחק "בונוס" מ-1993 ·{' '}
+          <button className="underline" onClick={() => setShowCredits(true)}>
+            קרדיטים ורישיונות
+          </button>{' '}
+          ·{' '}
+          <a className="underline" href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
+            קוד המקור
+          </a>
+        </p>
       </div>
 
       {showRules && <RulesDialog onClose={() => setShowRules(false)} />}
+      {showCredits && <CreditsDialog onClose={() => setShowCredits(false)} />}
     </main>
   )
 }
