@@ -1,6 +1,6 @@
 import { useDroppable } from '@dnd-kit/core'
 import { useMemo, useState } from 'react'
-import { GRID_SIZE, premiumAt } from '../engine/constants'
+import { GRID_SIZE, isPedestal, isPlayable, premiumAt } from '../engine/constants'
 import { cellKey, wordCells } from '../engine/grid'
 import type { Board as BoardModel, BoardTile, Placement, WordRef } from '../engine/types'
 import { PixelIcon } from './PixelIcon'
@@ -48,7 +48,7 @@ function BoardCell(props: CellProps) {
 
   const classes = [
     'cell',
-    premium ? `cell--${premium.toLowerCase()}` : '',
+    isPedestal(row, col) ? 'cell--pedestal' : premium ? `cell--${premium.toLowerCase()}` : '',
     isOver && !occupied ? 'cell--over' : '',
     props.fired ? 'cell--fired' : '',
     props.last ? 'cell--last' : '',
@@ -60,6 +60,7 @@ function BoardCell(props: CellProps) {
     <div
       ref={setNodeRef}
       className={classes}
+      style={{ gridRow: row + 1, gridColumn: col + 1 }}
       onClick={!occupied && !pending ? () => props.onCellClick(row, col) : undefined}
       data-cell={`${row},${col}`}
     >
@@ -104,10 +105,13 @@ export function Board(props: BoardProps) {
 
   return (
     <div className="board" role="grid" aria-label="לוח המשחק">
+      {/* The bordered 11x11 core; pedestal cells sit outside it, poking past the frame. */}
+      <div className="board__frame" aria-hidden="true" />
       {Array.from({ length: GRID_SIZE * GRID_SIZE }, (_, i) => {
         const row = Math.floor(i / GRID_SIZE)
         const col = i % GRID_SIZE
         const key = cellKey(row, col)
+        if (!isPlayable(row, col)) return null
         return (
           <BoardCell
             key={key}

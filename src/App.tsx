@@ -160,14 +160,14 @@ function Game() {
       onDragEnd={onDragEnd}
       onDragCancel={() => setDragging(null)}
     >
-      <main className="mx-auto max-w-[1700px] p-4">
-        <header className="win">
-          <div className="flex items-center justify-between gap-4 px-4 py-2">
+      <main className="game">
+        <header className="win game__top">
+          <div className="flex items-center justify-between gap-4 px-3 py-1">
             <div className="flex items-center gap-6">
-              <Logo />
-              <p className="hidden font-display text-lg text-gold lg:block">בונים מילים, צוברים בונוס, גונבים מילים.</p>
+              <Logo size={28} />
+              <p className="hidden font-display text-lg text-gold xl:block">בונים מילים, צוברים בונוס, גונבים מילים.</p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               <label className="flex items-center gap-2 text-sm">
                 <span>בוט:</span>
                 <select
@@ -197,34 +197,10 @@ function Game() {
           <div className="hazard" />
         </header>
 
-        <footer className="mt-5 text-center text-xs text-white/80 [text-shadow:1px_1px_0_#000]">
-          בהשראת "בונוס" (מטח, 1993) ·{' '}
-          <button className="underline" onClick={() => setShowCredits(true)}>
-            קרדיטים ורישיונות
-          </button>{' '}
-          ·{' '}
-          <a className="underline" href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
-            קוד המקור
-          </a>
-        </footer>
-
-        <div className="mt-5 grid items-start justify-center gap-5 xl:grid-cols-[250px_auto_290px]">
-          <Scoreboard game={game} botThinking={store.botThinking} />
-
-          <div className="flex min-w-0 flex-col gap-5">
-            <Board
-              board={board}
-              pending={pending}
-              pendingOk={preview.status === 'valid'}
-              finalCells={finalCells}
-              stealable={stealable}
-              firedCells={toKeys(lastEvent?.premiumCells)}
-              lastPlaced={toKeys(lastEvent?.placed)}
-              interactive={myTurn}
-              onCellClick={onCellClick}
-              onPendingClick={store.unplaceTile}
-              onSteal={store.liftWord}
-            />
+        {/* Scores + rack on the right, the board filling the middle, log + legend on the left. */}
+        <div className="game__body">
+          <aside className="game__side">
+            <Scoreboard game={game} botThinking={store.botThinking} />
             <Rack
               tiles={tray}
               liftedIds={liftedIds}
@@ -241,9 +217,27 @@ function Game() {
               onExchange={store.exchange}
               onPass={store.pass}
             />
-          </div>
+          </aside>
 
-          <Sidebar log={game.log} />
+          <section className="game__center">
+            <Board
+              board={board}
+              pending={pending}
+              pendingOk={preview.status === 'valid'}
+              finalCells={finalCells}
+              stealable={stealable}
+              firedCells={toKeys(lastEvent?.premiumCells)}
+              lastPlaced={toKeys(lastEvent?.placed)}
+              interactive={myTurn}
+              onCellClick={onCellClick}
+              onPendingClick={store.unplaceTile}
+              onSteal={store.liftWord}
+            />
+          </section>
+
+          <aside className="game__side">
+            <Sidebar log={game.log} onCredits={() => setShowCredits(true)} sourceUrl={SOURCE_URL} />
+          </aside>
         </div>
       </main>
 

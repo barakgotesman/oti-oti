@@ -1,5 +1,5 @@
 import type { Dictionary } from '../dictionary'
-import { CENTER, GRID_SIZE, RACK_SIZE } from '../engine/constants'
+import { GRID_SIZE, RACK_SIZE, isPlayable, isStart } from '../engine/constants'
 import { boardTileAt, isBoardEmpty, stealableWords, wordCells } from '../engine/grid'
 import { sortKey } from '../engine/letters'
 import type { PlacedWord } from '../engine/placement'
@@ -79,16 +79,18 @@ export function findPlays(state: GameState, dict: Dictionary, config: BotDifficu
 
           const fixed: (Tile | null)[] = []
           let anchored = empty
+          let onBoard = true
           for (let k = 0; k < length; k++) {
             const { row, col } = at(line, start + k)
+            if (!isPlayable(row, col)) onBoard = false
             const bt = boardTileAt(board, row, col)
             fixed.push(bt?.tile ?? null)
             if (bt !== null || touchesPerp(line, start + k)) anchored = true
-            if (empty && row === CENTER && col === CENTER) anchored = true
+            if (empty && isStart(row, col)) anchored = true
           }
           const need = fixed.filter((t) => t === null).length
-          if (!anchored || need < 1 || need > me.rack.length) continue
-          if (empty && !Array.from({ length }, (_, k) => at(line, start + k)).some((c) => c.row === CENTER && c.col === CENTER)) continue
+          if (!onBoard || !anchored || need < 1 || need > me.rack.length) continue
+          if (empty && !Array.from({ length }, (_, k) => at(line, start + k)).some((c) => isStart(c.row, c.col))) continue
 
           const fixedLetters = fixed.flatMap((t) => (t === null ? [] : [t.letter])).join('')
           for (const subset of subsets[need]) {

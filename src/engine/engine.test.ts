@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BOT_MEDIUM, DIFFICULTIES } from '../bot/config'
 import { chooseBotMove, findPlays } from '../bot/search'
 import { Dictionary } from '../dictionary'
-import { CENTER, POT_ANTE, STEAL_BONUS, premiumAt } from './constants'
+import { CENTER, GRID_SIZE, POT_ANTE, STEAL_BONUS, isCore, isPedestal, isPlayable, premiumAt } from './constants'
 import { clearCells, emptyBoard, finalLetterCells, stealableWords } from './grid'
 import { displayLetter, normalize, toDisplayWord } from './letters'
 import { resolvePlacement } from './placement'
@@ -63,13 +63,40 @@ describe('tiles', () => {
   })
 })
 
-describe('board premiums', () => {
-  it('is symmetric with a start star and four gems', () => {
-    expect(premiumAt(0, 0)).toBe('TW')
-    expect(premiumAt(14, 14)).toBe('TW')
-    expect(premiumAt(0, 7)).toBe('TW')
-    expect(premiumAt(CENTER, CENTER)).toBe('START')
-    expect([premiumAt(2, 2), premiumAt(2, 12), premiumAt(12, 2), premiumAt(12, 12)]).toEqual(['GEM', 'GEM', 'GEM', 'GEM'])
+describe('board shape', () => {
+  it('is a 10x10 core plus pedestals sticking out past the border', () => {
+    expect(isPlayable(0, 0)).toBe(false) // empty corner of the outer ring
+    expect(isPlayable(0, 4)).toBe(false) // outer ring without a pedestal
+    expect(isPlayable(0, 5)).toBe(true) // a pedestal
+    expect(isCore(0, 5)).toBe(false)
+    expect(isPedestal(0, 5)).toBe(true)
+    expect(isPlayable(1, 1)).toBe(true)
+    expect(isPlayable(10, 10)).toBe(true)
+    expect(isCore(11, 5)).toBe(false) // the core is exactly rows/cols 1..10
+    let pedestals = 0
+    for (let r = 0; r < GRID_SIZE; r++) for (let c = 0; c < GRID_SIZE; c++) if (isPedestal(r, c)) pedestals++
+    expect(pedestals).toBe(20)
+  })
+
+  it('keeps the interior plain, with bonuses on the pedestals and four start stars in the middle', () => {
+    expect(premiumAt(2, 2)).toBeNull()
+    expect([premiumAt(5, 5), premiumAt(5, 6), premiumAt(6, 5), premiumAt(6, 6)]).toEqual(['START', 'START', 'START', 'START'])
+    // The four sides are rotations of each other.
+    expect([premiumAt(0, 5), premiumAt(5, 11), premiumAt(11, 6), premiumAt(6, 0)]).toEqual(['TW', 'TW', 'TW', 'TW'])
+    expect([premiumAt(0, 8), premiumAt(8, 11), premiumAt(11, 3), premiumAt(3, 0)]).toEqual(['GEM', 'GEM', 'GEM', 'GEM'])
+  })
+
+  it('lets the first word start on any of the four middle stars, doubling it only once', () => {
+    const [a, b] = tiles('דג')
+    const lower = resolvePlacement(emptyBoard(), [at(CENTER + 1, CENTER, a), at(CENTER + 1, CENTER + 1, b)], dict)
+    expect(lower.ok && lower.resolution.wordsScore).toBe(4) // (1+1) x2, even though it covers two stars
+    const missing = resolvePlacement(emptyBoard(), [at(CENTER - 1, CENTER, a), at(CENTER - 1, CENTER + 1, b)], dict)
+    expect(missing.ok).toBe(false)
+  })
+
+  it('rejects tiles placed in the empty part of the outer ring', () => {
+    const [a, b] = tiles('אב')
+    expect(resolvePlacement(emptyBoard(), [at(0, 0, a), at(0, 1, b)], dict).ok).toBe(false)
   })
 })
 
@@ -144,16 +171,16 @@ describe('applyMove', () => {
     expect(result.ok).toBe(false)
   })
 
-  it('wins the pot when a tile lands on a gem square', () => {
-    // 'אב' stands vertically at column 3; placing ל at the gem (2,2) makes "לא" across.
-    const { board } = put(emptyBoard(), 2, 3, 'down', 'אב', 1)
+  it('wins the pot when a tile lands on a gem pedestal', () => {
+    // "אל" sits on row 1; ל on the gem pedestal above the א (0,8) makes "לא" down.
+    const { board } = put(emptyBoard(), 1, 8, 'across', 'אל', 1)
     const state = stateWith(board, 'לבגדהוז', { pot: 20 })
     const l = state.players[0].rack[0]
-    const checked = checkMove(state, { kind: 'play', placements: [at(2, 2, l)] }, dict)
+    const checked = checkMove(state, { kind: 'play', placements: [at(0, 8, l)] }, dict)
     expect(checked.ok).toBe(true)
     if (!checked.ok) return
     expect(checked.potWon).toBe(20 + POT_ANTE)
-    const played = applyMove(state, { kind: 'play', placements: [at(2, 2, l)] }, dict, mulberry32(1))
+    const played = applyMove(state, { kind: 'play', placements: [at(0, 8, l)] }, dict, mulberry32(1))
     expect(played.ok && played.state.pot).toBe(0)
   })
 })

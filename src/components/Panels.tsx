@@ -1,10 +1,15 @@
 import type { GameEvent, GameState, Premium } from '../engine/types'
 import { PixelIcon } from './PixelIcon'
 
-export function Logo() {
+/**
+ * The small two-word tile logo used in the in-game header.
+ *
+ * @param props.size Tile edge length in pixels.
+ */
+export function Logo({ size = 46 }: { size?: number }) {
   const word = ['א', 'ו', 'ת', 'י']
   return (
-    <div className="flex items-center gap-5" aria-label="אותי אותי" style={{ ['--tile' as string]: '46px' }}>
+    <div className="flex items-center gap-4" aria-label="אותי אותי" style={{ ['--tile' as string]: `${size}px` }}>
       {[-3, 3].map((tilt) => (
         <div key={tilt} className="flex gap-1" style={{ transform: `rotate(${tilt}deg)` }}>
           {word.map((letter, i) => (
@@ -33,24 +38,20 @@ export function Scoreboard({ game, botThinking }: ScoreboardProps) {
         <span>לוח תוצאות</span>
         <span className="text-sm">תור {game.turnNumber}</span>
       </div>
-      <div className="win__body flex flex-col gap-3">
+      <div className="win__body grid grid-cols-2 gap-2 p-2.5">
         <div className={`player-card ${myTurn ? 'player-card--active' : ''}`}>
-          <div className="flex items-center justify-between">
-            <span className="font-display text-lg">{me.name}</span>
-            <span className="stat__value">{me.score}</span>
-          </div>
+          <div className="font-display text-base">{me.name}</div>
+          <div className="stat__value">{me.score}</div>
           <div className="text-xs text-white/60">{myTurn ? '◄ התור שלך' : 'ממתין'}</div>
         </div>
         <div className={`player-card ${!myTurn && game.status === 'playing' ? 'player-card--active' : ''}`}>
-          <div className="flex items-center justify-between">
-            <span className="font-display text-lg text-[#ff8a8a]">{bot.name}</span>
-            <span className="stat__value">{bot.score}</span>
-          </div>
+          <div className="font-display text-base text-[#ff8a8a]">{bot.name}</div>
+          <div className="stat__value">{bot.score}</div>
           <div className={`text-xs text-white/60 ${botThinking ? 'animate-pulse' : ''}`}>
-            {botThinking ? 'חושב…' : `${bot.rack.length} אותיות במחסן`}
+            {botThinking ? 'חושב…' : `${bot.rack.length} אותיות`}
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="col-span-2 grid grid-cols-2 gap-2">
           <div className="stat">
             <div className="stat__label">קופה</div>
             <div className="stat__value flex items-center justify-center gap-1">
@@ -69,12 +70,12 @@ export function Scoreboard({ game, botThinking }: ScoreboardProps) {
 }
 
 const LEGEND: ReadonlyArray<readonly [Premium, string]> = [
-  ['DL', 'אות ×2'],
+  ['DL', 'אות ×2 (על במה מחוץ לגבול)'],
   ['TL', 'אות ×3'],
   ['DW', 'מילה ×2'],
   ['TW', 'מילה ×3'],
   ['GEM', 'לוקח את הקופה'],
-  ['START', 'משבצת פתיחה (מילה ×2)'],
+  ['START', 'כוכבי הפתיחה במרכז (מילה ×2)'],
 ]
 
 export function describeEvent(event: GameEvent): string {
@@ -93,17 +94,31 @@ export function describeEvent(event: GameEvent): string {
   }
 }
 
-export function Sidebar({ log }: { log: readonly GameEvent[] }) {
-  const recent = [...log].reverse().slice(0, 9)
+interface SidebarProps {
+  log: readonly GameEvent[]
+  onCredits: () => void
+  sourceUrl: string
+}
+
+/**
+ * Left-hand column: the recent-moves log, a compact legend of the bonus squares, and the
+ * credits / source-code links.
+ *
+ * @param props.log Every move played so far; the most recent are shown.
+ * @param props.onCredits Opens the credits dialog.
+ * @param props.sourceUrl Link to the game's source code (AGPL source offer).
+ */
+export function Sidebar({ log, onCredits, sourceUrl }: SidebarProps) {
+  const recent = [...log].reverse().slice(0, 6)
   return (
-    <div className="flex flex-col gap-4">
+    <>
       <section className="win">
         <div className="win__title">
           <span>מה קרה</span>
         </div>
-        <div className="win__body">
+        <div className="win__body py-2">
           {recent.length === 0 ? (
-            <p className="text-sm text-white/60">עוד לא שוחק כלום. הנח את המילה הראשונה על הכוכב!</p>
+            <p className="text-sm text-white/60">עוד לא שוחק כלום. הנח את המילה הראשונה על אחד מכוכבי המרכז!</p>
           ) : (
             <ul>
               {recent.map((event) => (
@@ -123,18 +138,30 @@ export function Sidebar({ log }: { log: readonly GameEvent[] }) {
         <div className="win__title">
           <span>מקרא</span>
         </div>
-        <div className="win__body grid grid-cols-1 gap-1.5 text-sm">
+        <div className="win__body grid grid-cols-1 gap-1 py-2 text-xs">
           {LEGEND.map(([kind, label]) => (
             <div key={kind} className="flex items-center gap-2">
-              <PixelIcon kind={kind} className="h-6 w-6" />
+              <PixelIcon kind={kind} className="h-5 w-5 shrink-0" />
               <span>{label}</span>
             </div>
           ))}
-          <p className="mt-2 text-xs text-white/60">
+          <p className="mt-1 text-white/60">
             גניבה: לחץ על מילה מהבוט שמהבהבת באדום. אותיותיה יעלו אליך. הוסף אות מהמחסן, סדר מחדש ושים בכל מקום חוקי.
           </p>
         </div>
       </section>
-    </div>
+
+      <p className="text-center text-xs text-white/80 [text-shadow:1px_1px_0_#000]">
+        בהשראת "בונוס" (מטח, 1993)
+        <br />
+        <button className="underline" onClick={onCredits}>
+          קרדיטים ורישיונות
+        </button>{' '}
+        ·{' '}
+        <a className="underline" href={sourceUrl} target="_blank" rel="noopener noreferrer">
+          קוד המקור
+        </a>
+      </p>
+    </>
   )
 }

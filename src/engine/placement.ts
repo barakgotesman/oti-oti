@@ -1,4 +1,4 @@
-import { CENTER, GRID_SIZE, MIN_WORD_LENGTH, premiumAt } from './constants'
+import { GRID_SIZE, MIN_WORD_LENGTH, isPlayable, isStart, premiumAt } from './constants'
 import { inBounds, isBoardEmpty } from './grid'
 import { normalize, toDisplayWord } from './letters'
 import type { Board, Cell, Direction, Placement, Tile, WordLookup } from './types'
@@ -41,7 +41,7 @@ export function resolvePlacement(board: Board, placements: readonly Placement[],
 
   const placed = new Map<number, Placement>()
   for (const p of placements) {
-    if (!inBounds(p.row, p.col)) return fail('התא מחוץ ללוח')
+    if (!inBounds(p.row, p.col) || !isPlayable(p.row, p.col)) return fail('התא מחוץ ללוח')
     if (board[p.row][p.col] !== null) return fail('התא כבר תפוס')
     const key = p.row * GRID_SIZE + p.col
     if (placed.has(key)) return fail('שתי אותיות באותו תא')
@@ -107,8 +107,8 @@ export function resolvePlacement(board: Board, placements: readonly Placement[],
   if (runs.length === 0) return fail('מילה חייבת להכיל לפחות שתי אותיות')
 
   if (isBoardEmpty(board)) {
-    if (!placements.some((p) => p.row === CENTER && p.col === CENTER)) {
-      return fail('המילה הראשונה חייבת לכסות את הכוכב')
+    if (!placements.some((p) => isStart(p.row, p.col))) {
+      return fail('המילה הראשונה חייבת לכסות אחד מכוכבי המרכז')
     }
   } else if (!runs.some((run) => run.some((cell) => !cell.isNew))) {
     return fail('המילה חייבת להתחבר לאותיות שעל הלוח')
@@ -136,17 +136,28 @@ export function resolvePlacement(board: Board, placements: readonly Placement[],
   }
 }
 
+/**
+ * Scores one word: letter points with letter premiums, times the word premiums, counting only
+ * tiles placed by this move. The four start stars together double a word once, not once each.
+ *
+ * @param run The word's cells in reading order.
+ */
 function scoreRun(run: readonly WordCell[]): number {
   let letters = 0
   let multiplier = 1
+  let startUsed = false
   for (const cell of run) {
     let points = cell.tile.points
     if (cell.isNew) {
       const premium = premiumAt(cell.row, cell.col)
       if (premium === 'DL') points *= 2
       else if (premium === 'TL') points *= 3
-      else if (premium === 'DW' || premium === 'START') multiplier *= 2
+      else if (premium === 'DW') multiplier *= 2
       else if (premium === 'TW') multiplier *= 3
+      else if (premium === 'START' && !startUsed) {
+        multiplier *= 2
+        startUsed = true
+      }
     }
     letters += points
   }
