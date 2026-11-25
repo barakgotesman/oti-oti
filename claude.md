@@ -1,0 +1,164 @@
+# CLAUDE.md — "אותי אותי" (Oti Oti)
+
+## Project Overview
+
+**"אותי אותי"** is a **desktop-first Hebrew browser word game** (`oti-oti`) inspired by the classic 1990s DOS game **"Bonus" (בונוס)**, which adapts **"Scrabble" (שבץ-נא)** mechanics into a separate-row layout without vertical cross-word intersections, complete with bonus cells, pot/score accumulation ("קופה"), tile racks ("מחסן"), and word stealing ("גניבת מילה").
+
+* **Title & Tagline:** **אותי אותי** — *"בונים שורות, צוברים בונוס, גונבים מילים."*
+* **Repository / Slug:** `oti-oti`
+* **Language & Direction:** Hebrew (`he`), full `dir="rtl"` layout and typography.
+* **Target Platform:** Desktop browsers first (wide viewport, drag-and-drop via `@dnd-kit/core` plus click/keyboard interactions).
+* **Architecture:** **Pure Client-Side** (`React` + `TypeScript` + `Tailwind CSS` + `Zustand` + `@dnd-kit/core` + `use-sound`). **No backend server** is required for gameplay, dictionary validation, or bot turns.
+* **Offline Build Tooling:** A local **Python** preprocessing script (`scripts/build_dictionary.py`) builds a static 3-tier Hebrew dictionary JSON file from **Hspell** and Hebrew corpus frequency counts prior to running or building the web app.
+
+---
+
+## Core Game Mechanics, Retro Joy & Design Direction
+
+### Mechanics Inspired by "Bonus" (בונוס) vs. Standard Scrabble ("שבץ-נא")
+* **Separate Horizontal Rows, No Vertical Intersections:** Players build words on separate row lanes without interlocking vertical crossword words.
+* **Board Filling, Bonus Tiles & Pot ("קופה"):** Players fill rows/slots, activate bonus multipliers/cells, grow score totals/pot ("קופה"), and draw tiles while managing their rack ("מחסן").
+* **Word Stealing ("גניבת מילה"):** A signature mechanic where a player takes an existing word played on the board, adds letters from their rack, and rearranges/anagrams the letters into a longer valid Hebrew word.
+
+### Design Direction, Retro 90s DOS Joy & Tactile Atmosphere
+* **Nostalgic 90s DOS Joy (Warm, Playful, Tactile):** Evoke the pure fun, charm, and excitement of classic 90s Israeli PC/DOS games like *"Bonus"*—warm, colorful, and inviting rather than sterile, corporate, or overly minimalist.
+* **Tactile Tiles & Board Presence:** Letter tiles should feel physical and chunky—warm ivory/wood or classic EGA/VGA-inspired cream-and-amber surfaces with crisp dark Hebrew lettering, subtle beveled edges, and satisfying hover/drag lift shadows.
+* **"אותי אותי" Visual Motif:** Design the logo/header around playful Hebrew letter tiles (e.g., two bouncy stylized tiles reading **אותי** and **אותי** with corner point badges) paired with a vibrant, well-structured desktop RTL board layout.
+* **Joyful Micro-Interactions & Visual Celebrations:** Reward every action with lively, snappy visual feedback—tile bounce on placement, glowing highlights when unlocking bonus cells or filling a row, sparkling score popups into the pot ("קופה"), and a dramatic, playful steal animation when snatching and rearranging an opponent's word.
+* **Modular Styling:** Use **Tailwind CSS** with clean, modular components and semantic design tokens/classes—avoid bloated inline class strings or ad-hoc CSS hacks inside game engine or UI logic.
+* **Upbeat Sound Effects (`use-sound` / Howler.js):** Pair the visuals with responsive tactile audio via `use-sound`—tile clack on pickup and grid snap, gentle buzzer on invalid words, cheerful chimes on bonus triggers, and celebratory fanfare on word steals—with a quick mute toggle in the top bar.
+
+---
+
+## Core Architecture: The Three Layers
+
+Keep game rules, dictionary lookups, and bot decision logic inside **pure TypeScript modules** decoupled from React components. Use **Zustand** as the state store orchestrating UI state and pure engine transitions.
+
+```text
+oti-oti/
+├── src/
+│   ├── engine/               # Layer 2: Pure TypeScript rules, scoring, final-letter normalization, stealing
+│   ├── bot/                  # Layer 3: Human-paced, frequency- and probability-bounded bot AI
+│   ├── dictionary/           # Layer 1 & 2 client loader & fast lookup structures
+│   ├── store/                # Zustand state store & turn lifecycle actions
+│   ├── audio/                # use-sound hook wrappers & sound effect mapping
+│   ├── components/           # React + Tailwind desktop RTL UI components ("אותי אותי" board & HUD)
+│   └── data/
+│       └── dictionary.json   # Layer 1 output: Generated offline by Python script
+├── scripts/
+│   └── build_dictionary.py   # Layer 1 offline pipeline: Hspell + corpus frequency -> 3-tier JSON
+└── CLAUDE.md
+```
+
+### Layer 1: Dictionary & Frequency Tiering (Data & Tiering Layer)
+This layer defines **which Hebrew words exist in the game** and **how common they are in Hebrew**.
+
+* **Offline Preprocessing (Before Runtime):** A local Python script (`scripts/build_dictionary.py`) loads standard Hebrew words from **Hspell**, filters out unwanted entries, and cross-references them against Hebrew corpus occurrence counts (such as a Hebrew Wikipedia dump or an existing Hebrew word frequency list).
+* **3 Frequency Tiers:**
+  * **Tier 1 (Everyday / High Frequency):** Common words familiar to everyday Hebrew speakers.
+  * **Tier 2 (Rich / Moderate Frequency):** Less common, literary, or broader vocabulary words.
+  * **Tier 3 (Rare / Archaic / Low Frequency):** Rare or dictionary-only words with very low or zero corpus counts.
+* **Quantitative Thresholds (Logarithmic / Percentiles):** Use logarithmic scaling (such as `log10(count + 1)`) or corpus percentiles rather than guesswork, and inspect word samples from each tier so thresholds remain easy to tune in configuration.
+* **Client Runtime Loading:** Export the result into a compact static JSON file (`src/data/dictionary.json`) loaded once into browser memory (`Set` / `Map` / prefix structure) with zero backend or live LLM calls during play.
+
+### Layer 2: Hebrew Validation, Normalization & Morphological Scope
+This layer checks **whether a played or stolen word is valid** and **how Hebrew letters and word forms behave on the board**.
+
+* **Deterministic Word Validation at Runtime:** Validate candidate words against the loaded in-memory dictionary in near-$O(1)$ time. Never use live LLM calls during turns, avoiding hallucinations and latency.
+* **Final Letters Normalization (מנצפ"ך):** Normalize and handle final Hebrew letter forms (`ך`, `ם`, `ן`, `ף`, `ץ`) consistently across rack tiles, word placement, anagramming/stealing, and score calculation.
+- **Role of `DictaBERT` (Offline Morphological Helper vs. Live Validation):**
+  - `DictaBERT` is trained on Hebrew and performs **morphological analysis**—breaking down prefixes, identifying grammatical structure, or finding base forms (lemmas)—**not** counting word frequency or serving as the real-time word validator during a turn.
+  - Keep any `DictaBERT` or morphological analysis strictly in **offline data preparation scripts** if used (for example, understanding grammatical/base forms or cleaning dictionary entries ahead of time), never running heavy models in-browser during gameplay. Players place complete words on rows, while corpus occurrence counts drive frequency tiering.
+  - Speech models (`Whisper` / `ivrit`) are out of scope unless voice features are added later; gameplay audio uses **`use-sound`**.
+
+### Layer 3: Fair, Human-Like Bot Behavior (Algorithmic Constraints)
+An unconstrained solver will instantly find optimal words and steal every opponent word, making the game unfair and frustrating. Enforce human-like limits inside the TypeScript bot engine via `BotDifficultyConfig`:
+
+* **Tier Restriction (`maxDictionaryTier`):** Lower and medium difficulties restrict the bot primarily to Tier 1 (and limited Tier 2), preventing sudden obscure Tier 3 plays.
+* **Bounded Search & Probabilistic Selection (`topCandidatePoolSize`):** Cap candidate evaluation and choose via weighted randomness rather than always picking the highest-scoring move (`argmax`).
+* **Selective Word-Steal Awareness (`stealDetectionChance`, `maxAnagramComplexity`):** Stealing and anagramming opponent words is cognitively demanding for humans. Give the bot a configurable probability of spotting steal opportunities and cap anagram/added-letter complexity on lower difficulties.
+* **Human Pacing (`thinkingDelayMs`):** Add a realistic short delay before placing tiles (and optional staggered tile placement) so turns feel natural rather than instantaneous.
+
+---
+
+## Initial Offline Python Dictionary Builder (`scripts/build_dictionary.py`)
+
+Local Python pipeline that reads an Hspell word list and a Hebrew word frequency map (`word -> count`), assigns frequency tiers (`1`, `2`, `3`), and outputs `src/data/dictionary.json`:
+
+```python
+import argparse
+import json
+import math
+import re
+from pathlib import Path
+
+HEBREW_WORD_RE = re.compile(r"^[\u05d0-\u05ea]{2,15}$")
+
+
+def load_hspell_words(path: Path) -> set[str]:
+    words: set[str] = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        token = line.strip().split()[0] if line.strip() else ""
+        if HEBREW_WORD_RE.match(token):
+            words.add(token)
+    return words
+
+
+def load_frequencies(path: Path) -> dict[str, int]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {str(k): int(v) for k, v in data.items() if int(v) > 0}
+
+
+def assign_tier(count: int, tier1_log_min: float, tier2_log_min: float) -> int:
+    log_score = math.log10(count + 1)
+    if log_score >= tier1_log_min:
+        return 1
+    if log_score >= tier2_log_min:
+        return 2
+    return 3
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Build 3-tier Hebrew dictionary JSON for 'אותי אותי' from Hspell.")
+    parser.add_argument("--hspell", type=Path, required=True, help="Path to Hspell word list text file")
+    parser.add_argument("--freqs", type=Path, required=True, help="Path to JSON mapping word -> frequency count")
+    parser.add_argument("--out", type=Path, default=Path("src/data/dictionary.json"), help="Output JSON path")
+    parser.add_argument("--tier1-min-log", type=float, default=2.5, help="Min log10(count+1) for Tier 1")
+    parser.add_argument("--tier2-min-log", type=float, default=1.0, help="Min log10(count+1) for Tier 2")
+    args = parser.parse_args()
+
+    hspell_words = load_hspell_words(args.hspell)
+    freqs = load_frequencies(args.freqs)
+
+    entries: dict[str, dict[str, int]] = {}
+    for word in sorted(hspell_words):
+        count = freqs.get(word, 0)
+        tier = assign_tier(count, args.tier1_min_log, args.tier2_min_log)
+        entries[word] = {"tier": tier, "freq": count}
+
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(entries, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"Wrote {len(entries)} words to {args.out}")
+
+
+if __name__ == "__main__":
+    main()
+```
+
+---
+
+## Coding & Engineering Standards
+
+* **Strict TypeScript:** Enable strict mode; model board cells, tiles, bonus types, rows, moves, steal actions, and `BotDifficultyConfig` explicitly.
+* **Clean & Modular Code:** Keep logic separated into small, focused modules. Do not embed game rule calculations or bot search loops inside React JSX components.
+* **No Mock/Fabricated Data in Production Paths:** Wire UI and state to real engine types and generated dictionary data.
+* **RTL & Desktop Layout First:** Use `dir="rtl"`, logical spacing/alignment, responsive desktop grid sizing, and `@dnd-kit/core` drag-and-drop interactions.
+* **JSDoc on every function:** Every function — exported or internal, including React components, hooks, store actions, engine/bot helpers and Python script functions (docstrings there) — gets a JSDoc comment (`/** ... */`) directly above it. State what it does and why it exists, document each non-obvious `@param` and the `@returns`, and note side effects or `@throws` where relevant. Keep it short and in English; don't just restate the function name. Update the comment whenever the function's behavior changes. Applies to all new and modified code; existing undocumented functions get comments when touched.
+
+---
+
+## Git Workflow
+
+* **Remote:** `origin` → `https://github.com/barakgotesman/oti-oti.git`
+* **Do NOT commit or push unless the user explicitly asks.** Not after finishing a feature, not at the end of a session, not "to be safe". Leave all changes uncommitted in the working tree until the user says to commit and/or push. Staging, committing, pushing, branch creation and any history rewrite all wait for that explicit request. When asked, commit only what was requested and ask before pushing if the request only said "commit".
+* Connecting or inspecting the remote (`git remote -v`, `git status`, `git diff`) is fine.

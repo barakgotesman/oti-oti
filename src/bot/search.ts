@@ -1,0 +1,188 @@
+import type { Dictionary } from '../dictionary'
+import { CENTER, GRID_SIZE, RACK_SIZE } from '../engine/constants'
+import { boardTileAt, isBoardEmpty, stealableWords, wordCells } from '../engine/grid'
+import { sortKey } from '../engine/letters'
+import type { PlacedWord } from '../engine/placement'
+import type { Rng } from '../engine/rng'
+import { checkMove } from '../engine/rules'
+import type { GameState, Move, Placement, Tile } from '../engine/types'
+import type { BotDifficultyConfig } from './config'
+
+export interface Candidate {
+  readonly move: Move
+  readonly value: number
+}
+
+/** Every word a move forms (main word and cross-words) must be common enough for this difficulty. */
+function withinTier(words: readonly PlacedWord[], dict: Dictionary, config: BotDifficultyConfig): boolean {
+  return words.every((w) => dict.tierOf(w.text) <= config.maxDictionaryTier)
+}
+
+/** Longest word the bot will try to build in one go. */
+const MAX_WINDOW = 9
+
+const lettersOf = (tiles: readonly Tile[]): string => tiles.map((t) => t.letter).join('')
+
+interface TileSubset {
+  readonly tiles: readonly Tile[]
+  readonly key: string
+}
+
+/** Distinct (by letters) sub-multisets of the rack, grouped by size. */
+function rackSubsetsBySize(rack: readonly Tile[]): TileSubset[][] {
+  const bySize: Map<string, TileSubset>[] = Array.from({ length: rack.length + 1 }, () => new Map())
+  for (let mask = 1; mask < 1 << rack.length; mask++) {
+    const tiles = rack.filter((_, i) => (mask & (1 << i)) !== 0)
+    const key = sortKey(lettersOf(tiles))
+    if (!bySize[tiles.length].has(key)) bySize[tiles.length].set(key, { tiles, key })
+  }
+  return bySize.map((m) => [...m.values()])
+}
+
+/** Orders `pool` tiles to spell `word`. The caller guarantees the letters match exactly. */
+function arrange(word: string, pool: readonly Tile[]): Tile[] {
+  const remaining = [...pool]
+  return Array.from(word, (letter) => remaining.splice(remaining.findIndex((t) => t.letter === letter), 1)[0])
+}
+
+/**
+ * Every legal play: slide a window (2..MAX_WINDOW cells) along each row and column. Letters already
+ * on the board are fixed; the empty cells are filled from rack subsets whose letters, together with
+ * the fixed ones, spell a dictionary word (found through the anagram index).
+ */
+export function findPlays(state: GameState, dict: Dictionary, config: BotDifficultyConfig): Candidate[] {
+  const me = state.players[state.turn]
+  const board = state.board
+  const empty = isBoardEmpty(board)
+  const subsets = rackSubsetsBySize(me.rack)
+  const out: Candidate[] = []
+
+  for (const dir of ['across', 'down'] as const) {
+    const at = (line: number, k: number) =>
+      dir === 'across' ? { row: line, col: k } : { row: k, col: line }
+    const filledAt = (line: number, k: number): boolean => {
+      const { row, col } = at(line, k)
+      return boardTileAt(board, row, col) !== null
+    }
+    const touchesPerp = (line: number, k: number): boolean => {
+      const { row, col } = at(line, k)
+      return dir === 'across'
+        ? boardTileAt(board, row - 1, col) !== null || boardTileAt(board, row + 1, col) !== null
+        : boardTileAt(board, row, col - 1) !== null || boardTileAt(board, row, col + 1) !== null
+    }
+
+    for (let line = 0; line < GRID_SIZE; line++) {
+      for (let start = 0; start < GRID_SIZE; start++) {
+        if (start > 0 && filledAt(line, start - 1)) continue
+        for (let length = 2; length <= MAX_WINDOW && start + length <= GRID_SIZE; length++) {
+          if (start + length < GRID_SIZE && filledAt(line, start + length)) continue
+
+          const fixed: (Tile | null)[] = []
+          let anchored = empty
+          for (let k = 0; k < length; k++) {
+            const { row, col } = at(line, start + k)
+            const bt = boardTileAt(board, row, col)
+            fixed.push(bt?.tile ?? null)
+            if (bt !== null || touchesPerp(line, start + k)) anchored = true
+            if (empty && row === CENTER && col === CENTER) anchored = true
+          }
+          const need = fixed.filter((t) => t === null).length
+          if (!anchored || need < 1 || need > me.rack.length) continue
+          if (empty && !Array.from({ length }, (_, k) => at(line, start + k)).some((c) => c.row === CENTER && c.col === CENTER)) continue
+
+          const fixedLetters = fixed.flatMap((t) => (t === null ? [] : [t.letter])).join('')
+          for (const subset of subsets[need]) {
+            for (const word of dict.anagramsOf(sortKey(fixedLetters + lettersOf(subset.tiles)))) {
+              if (word.length !== length || dict.tierOf(word) > config.maxDictionaryTier) continue
+              if (!fixed.every((t, k) => t === null || word[k] === t.letter)) continue
+
+              const pool = [...subset.tiles]
+              const placements: Placement[] = []
+              for (let k = 0; k < length; k++) {
+                if (fixed[k] !== null) continue
+                const index = pool.findIndex((t) => t.letter === word[k])
+                const { row, col } = at(line, start + k)
+                placements.push({ row, col, tile: pool.splice(index, 1)[0] })
+              }
+              const move: Move = { kind: 'play', placements }
+              const checked = checkMove(state, move, dict)
+              if (checked.ok && withinTier(checked.resolution.words, dict, config)) {
+                out.push({ move, value: checked.gain })
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * Steals the bot "notices": each stealable word is only examined with probability stealDetectionChance.
+ * The lifted word is re-laid in the same row/column, shifted so the longer word still covers its old spot.
+ */
+export function findSteals(
+  state: GameState,
+  dict: Dictionary,
+  config: BotDifficultyConfig,
+  rng: Rng,
+): Candidate[] {
+  const me = state.players[state.turn]
+  const subsets = rackSubsetsBySize(me.rack)
+  const out: Candidate[] = []
+
+  for (const victim of stealableWords(state.board, me.id)) {
+    if (rng() >= config.stealDetectionChance) continue
+    const victimTiles = wordCells(victim).map(({ row, col }) => state.board[row][col]!.tile)
+    for (let add = 1; add <= config.maxAnagramComplexity; add++) {
+      for (const subset of subsets[add] ?? []) {
+        const pool = [...victimTiles, ...subset.tiles]
+        for (const word of dict.anagramsOf(sortKey(lettersOf(pool)))) {
+          if (dict.tierOf(word) > config.maxDictionaryTier) continue
+          const tiles = arrange(word, pool)
+          for (let shift = 0; shift <= add; shift++) {
+            const origin = victim.dir === 'across' ? victim.col - shift : victim.row - shift
+            if (origin < 0 || origin + word.length > GRID_SIZE) continue
+            const placements: Placement[] = tiles.map((tile, k) =>
+              victim.dir === 'across'
+                ? { row: victim.row, col: origin + k, tile }
+                : { row: origin + k, col: victim.col, tile },
+            )
+            const move: Move = { kind: 'steal', victim, placements }
+            const checked = checkMove(state, move, dict)
+            if (checked.ok && withinTier(checked.resolution.words, dict, config)) {
+              out.push({ move, value: checked.gain })
+            }
+          }
+        }
+      }
+    }
+  }
+  return out
+}
+
+/** Weighted-random pick among the best `poolSize` candidates, so the bot is not a perfect solver. */
+export function pickCandidate(candidates: readonly Candidate[], poolSize: number, rng: Rng): Candidate | null {
+  if (candidates.length === 0) return null
+  const pool = [...candidates].sort((a, b) => b.value - a.value).slice(0, poolSize)
+  const total = pool.reduce((sum, c) => sum + Math.max(1, c.value), 0)
+  let roll = rng() * total
+  for (const candidate of pool) {
+    roll -= Math.max(1, candidate.value)
+    if (roll <= 0) return candidate
+  }
+  return pool[pool.length - 1]
+}
+
+export function chooseBotMove(
+  state: GameState,
+  dict: Dictionary,
+  config: BotDifficultyConfig,
+  rng: Rng,
+): Move {
+  const candidates = [...findPlays(state, dict, config), ...findSteals(state, dict, config, rng)]
+  const picked = pickCandidate(candidates, config.topCandidatePoolSize, rng)
+  if (picked !== null) return picked.move
+  return state.bag.length >= RACK_SIZE ? { kind: 'exchange' } : { kind: 'pass' }
+}

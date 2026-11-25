@@ -1,0 +1,236 @@
+import {
+  FULL_RACK_BONUS,
+  MAX_CONSECUTIVE_PASSES,
+  POT_ANTE,
+  RACK_SIZE,
+  STEAL_BONUS,
+} from './constants'
+import { clearCells, emptyBoard, stealableWords, wordCells } from './grid'
+import { toDisplayWord } from './letters'
+import { resolvePlacement, type Resolution } from './placement'
+import { shuffle, type Rng } from './rng'
+import { createBag } from './tiles'
+import type {
+  Board,
+  Cell,
+  GameEvent,
+  GameState,
+  Move,
+  Placement,
+  PlayerId,
+  PlayerState,
+  Tile,
+  WordLookup,
+  WordRef,
+} from './types'
+
+export type MoveResult =
+  | { readonly ok: true; readonly state: GameState; readonly event: GameEvent }
+  | { readonly ok: false; readonly reason: string }
+
+export function otherPlayer(id: PlayerId): PlayerId {
+  return id === 0 ? 1 : 0
+}
+
+function draw(rack: readonly Tile[], bag: readonly Tile[]): { rack: Tile[]; bag: Tile[] } {
+  const need = Math.max(0, RACK_SIZE - rack.length)
+  return { rack: [...rack, ...bag.slice(0, need)], bag: bag.slice(need) }
+}
+
+export function createGame(rng: Rng, names: readonly [string, string] = ['אתה', 'הבוט']): GameState {
+  const bag = createBag(rng)
+  const a = draw([], bag)
+  const b = draw([], a.bag)
+  const player = (id: PlayerId, rack: Tile[]): PlayerState => ({ id, name: names[id], rack, score: 0 })
+  return {
+    players: [player(0, a.rack), player(1, b.rack)],
+    board: emptyBoard(),
+    bag: b.bag,
+    pot: 0,
+    turn: 0,
+    turnNumber: 1,
+    consecutivePasses: 0,
+    status: 'playing',
+    log: [],
+  }
+}
+
+export type CheckResult =
+  | {
+      readonly ok: true
+      readonly isSteal: boolean
+      readonly resolution: Resolution
+      /** The board once any stolen word has been lifted off, before the new tiles go down. */
+      readonly baseBoard: Board
+      /** Cells emptied by lifting the stolen word. */
+      readonly lifted: readonly Cell[]
+      readonly victimWord?: string
+      readonly rackTilesUsed: readonly Tile[]
+      /** Points including bonuses, excluding the pot. */
+      readonly points: number
+      readonly potWon: number
+      readonly gain: number
+    }
+  | { readonly ok: false; readonly reason: string }
+
+const fail = (reason: string): CheckResult => ({ ok: false, reason })
+
+const sameWord = (a: WordRef, b: WordRef): boolean =>
+  a.row === b.row && a.col === b.col && a.dir === b.dir && a.length === b.length
+
+/** Validates a play or steal for the player whose turn it is, and prices it. Pure. */
+export function checkMove(
+  state: GameState,
+  move: Extract<Move, { kind: 'play' | 'steal' }>,
+  dict: WordLookup,
+): CheckResult {
+  const me = state.players[state.turn]
+  const { placements } = move
+  if (new Set(placements.map((p) => p.tile.id)).size !== placements.length) return fail('אותיות כפולות במהלך')
+
+  let baseBoard = state.board
+  let lifted: Cell[] = []
+  let victimIds = new Set<number>()
+  let victimWord: string | undefined
+
+  if (move.kind === 'steal') {
+    const victim = stealableWords(state.board, me.id).find((w) => sameWord(w, move.victim))
+    if (victim === undefined) return fail('אי אפשר לגנוב את המילה הזו')
+    lifted = wordCells(victim)
+    const victimTiles = lifted.map(({ row, col }) => state.board[row][col]!.tile)
+    victimIds = new Set(victimTiles.map((t) => t.id))
+    victimWord = toDisplayWord(victimTiles.map((t) => t.letter).join(''))
+    baseBoard = clearCells(state.board, lifted)
+    const placedIds = new Set(placements.map((p) => p.tile.id))
+    for (const id of victimIds) {
+      if (!placedIds.has(id)) return fail('בגניבה חייבים להשתמש בכל אותיות המילה הגנובה')
+    }
+  }
+
+  const rackById = new Map(me.rack.map((t) => [t.id, t]))
+  const rackTilesUsed = placements.map((p) => p.tile).filter((t) => !victimIds.has(t.id))
+  for (const tile of rackTilesUsed) {
+    if (rackById.get(tile.id)?.letter !== tile.letter) return fail('האותיות אינן במחסן שלך')
+  }
+  if (move.kind === 'steal' && rackTilesUsed.length === 0) return fail('בגניבה חייבים להוסיף אות מהמחסן')
+
+  const resolved = resolvePlacement(baseBoard, placements, dict)
+  if (!resolved.ok) return fail(resolved.reason)
+
+  const isSteal = move.kind === 'steal'
+  const points =
+    resolved.resolution.wordsScore +
+    (isSteal ? STEAL_BONUS : 0) +
+    (rackTilesUsed.length === RACK_SIZE ? FULL_RACK_BONUS : 0)
+  const potWon = resolved.resolution.gems.length > 0 ? state.pot + POT_ANTE : 0
+  return {
+    ok: true,
+    isSteal,
+    resolution: resolved.resolution,
+    baseBoard,
+    lifted,
+    victimWord,
+    rackTilesUsed,
+    points,
+    potWon,
+    gain: points + potWon,
+  }
+}
+
+function withPlayer(players: readonly [PlayerState, PlayerState], next: PlayerState): readonly [PlayerState, PlayerState] {
+  return next.id === 0 ? [next, players[1]] : [players[0], next]
+}
+
+function placeTiles(board: Board, placements: readonly Placement[], owner: PlayerId): Board {
+  const next = board.map((row) => [...row])
+  for (const p of placements) next[p.row][p.col] = { tile: p.tile, owner }
+  return next
+}
+
+interface Pending {
+  readonly players: readonly [PlayerState, PlayerState]
+  readonly board: Board
+  readonly bag: readonly Tile[]
+  readonly pot: number
+}
+
+function finishTurn(state: GameState, pending: Pending, event: GameEvent, passed: boolean): MoveResult {
+  const mover = pending.players[state.turn]
+  const consecutivePasses = passed ? state.consecutivePasses + 1 : 0
+  const over =
+    consecutivePasses >= MAX_CONSECUTIVE_PASSES || (pending.bag.length === 0 && mover.rack.length === 0)
+  return {
+    ok: true,
+    event,
+    state: {
+      ...pending,
+      turn: otherPlayer(state.turn),
+      turnNumber: state.turnNumber + 1,
+      consecutivePasses,
+      status: over ? 'over' : 'playing',
+      log: [...state.log, event],
+    },
+  }
+}
+
+export function applyMove(state: GameState, move: Move, dict: WordLookup, rng: Rng): MoveResult {
+  if (state.status !== 'playing') return { ok: false, reason: 'המשחק הסתיים' }
+
+  const me = state.players[state.turn]
+  const base: GameEvent = {
+    turnNumber: state.turnNumber,
+    kind: 'pass',
+    player: me.id,
+    word: '',
+    extraWords: [],
+    score: 0,
+    potWon: 0,
+    placed: [],
+    premiumCells: [],
+  }
+
+  if (move.kind === 'pass') return finishTurn(state, state, base, true)
+
+  if (move.kind === 'exchange') {
+    if (state.bag.length < RACK_SIZE) return { ok: false, reason: 'אין מספיק אותיות בשקית להחלפה' }
+    const drawn = draw([], shuffle([...state.bag, ...me.rack], rng))
+    return finishTurn(
+      state,
+      { ...state, players: withPlayer(state.players, { ...me, rack: drawn.rack }), bag: drawn.bag },
+      { ...base, kind: 'exchange' },
+      true,
+    )
+  }
+
+  const checked = checkMove(state, move, dict)
+  if (!checked.ok) return { ok: false, reason: checked.reason }
+
+  const usedIds = new Set(checked.rackTilesUsed.map((t) => t.id))
+  const drawn = draw(
+    me.rack.filter((t) => !usedIds.has(t.id)),
+    state.bag,
+  )
+  const [main, ...cross] = checked.resolution.words
+  const event: GameEvent = {
+    ...base,
+    kind: checked.isSteal ? 'steal' : 'play',
+    word: toDisplayWord(main.text),
+    extraWords: cross.map((w) => toDisplayWord(w.text)),
+    victimWord: checked.victimWord,
+    score: checked.gain,
+    potWon: checked.potWon,
+    placed: move.placements.map(({ row, col }) => ({ row, col })),
+    premiumCells: checked.resolution.premiumCells,
+  }
+  return finishTurn(
+    state,
+    {
+      players: withPlayer(state.players, { ...me, rack: drawn.rack, score: me.score + checked.gain }),
+      board: placeTiles(checked.baseBoard, move.placements, me.id),
+      bag: drawn.bag,
+      pot: checked.potWon > 0 ? 0 : state.pot + POT_ANTE,
+    },
+    event,
+    false,
+  )
+}

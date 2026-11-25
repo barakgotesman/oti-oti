@@ -1,0 +1,134 @@
+import { useDroppable } from '@dnd-kit/core'
+import { useMemo, useState } from 'react'
+import { GRID_SIZE, premiumAt } from '../engine/constants'
+import { cellKey, wordCells } from '../engine/grid'
+import type { Board as BoardModel, BoardTile, Placement, WordRef } from '../engine/types'
+import { PixelIcon } from './PixelIcon'
+import { DraggableTile, TileView } from './Tile'
+
+interface BoardProps {
+  board: BoardModel
+  pending: readonly Placement[]
+  /** Whether the tiles resting on the board form a legal move right now. */
+  pendingOk: boolean
+  finalCells: ReadonlySet<string>
+  /** cellKey -> the stealable word that cell belongs to. */
+  stealable: ReadonlyMap<string, WordRef>
+  firedCells: ReadonlySet<string>
+  lastPlaced: ReadonlySet<string>
+  interactive: boolean
+  onCellClick: (row: number, col: number) => void
+  onPendingClick: (tileId: number) => void
+  onSteal: (word: WordRef) => void
+}
+
+interface CellProps {
+  row: number
+  col: number
+  boardTile: BoardTile | null
+  pending: Placement | undefined
+  pendingOk: boolean
+  final: boolean
+  steal: WordRef | undefined
+  hot: boolean
+  fired: boolean
+  last: boolean
+  interactive: boolean
+  onCellClick: BoardProps['onCellClick']
+  onPendingClick: BoardProps['onPendingClick']
+  onSteal: BoardProps['onSteal']
+  onHover: (word: WordRef | null) => void
+}
+
+function BoardCell(props: CellProps) {
+  const { row, col, boardTile, pending, final, steal, hot } = props
+  const premium = premiumAt(row, col)
+  const occupied = boardTile !== null
+  const { setNodeRef, isOver } = useDroppable({ id: `cell-${row}-${col}`, data: { row, col }, disabled: occupied })
+
+  const classes = [
+    'cell',
+    premium ? `cell--${premium.toLowerCase()}` : '',
+    isOver && !occupied ? 'cell--over' : '',
+    props.fired ? 'cell--fired' : '',
+    props.last ? 'cell--last' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={classes}
+      onClick={!occupied && !pending ? () => props.onCellClick(row, col) : undefined}
+      data-cell={`${row},${col}`}
+    >
+      {boardTile ? (
+        <TileView
+          tile={boardTile.tile}
+          final={final}
+          tone={boardTile.owner === 0 ? 'silver' : 'bot'}
+          className={[
+            hot ? 'tile--hot' : '',
+            steal ? 'tile--stealable' : '',
+            props.last ? 'tile--drop' : '',
+          ].join(' ')}
+          onClick={steal ? () => props.onSteal(steal) : undefined}
+          onMouseEnter={steal ? () => props.onHover(steal) : undefined}
+          onMouseLeave={steal ? () => props.onHover(null) : undefined}
+          title={steal ? 'לחץ כדי לגנוב את המילה' : undefined}
+        />
+      ) : pending ? (
+        <DraggableTile
+          tile={pending.tile}
+          final={final}
+          pending={props.pendingOk ? 'ok' : 'bad'}
+          disabled={!props.interactive}
+          onClick={() => props.onPendingClick(pending.tile.id)}
+        />
+      ) : premium ? (
+        <PixelIcon kind={premium} className="cell__icon" />
+      ) : null}
+    </div>
+  )
+}
+
+export function Board(props: BoardProps) {
+  const { board, pending, stealable } = props
+  const [hover, setHover] = useState<WordRef | null>(null)
+  const hotCells = useMemo(
+    () => new Set(hover === null ? [] : wordCells(hover).map((c) => cellKey(c.row, c.col))),
+    [hover],
+  )
+  const pendingByCell = useMemo(() => new Map(pending.map((p) => [cellKey(p.row, p.col), p])), [pending])
+
+  return (
+    <div className="board" role="grid" aria-label="לוח המשחק">
+      {Array.from({ length: GRID_SIZE * GRID_SIZE }, (_, i) => {
+        const row = Math.floor(i / GRID_SIZE)
+        const col = i % GRID_SIZE
+        const key = cellKey(row, col)
+        return (
+          <BoardCell
+            key={key}
+            row={row}
+            col={col}
+            boardTile={board[row][col]}
+            pending={pendingByCell.get(key)}
+            pendingOk={props.pendingOk}
+            final={props.finalCells.has(key)}
+            steal={stealable.get(key)}
+            hot={hotCells.has(key)}
+            fired={props.firedCells.has(key)}
+            last={props.lastPlaced.has(key)}
+            interactive={props.interactive}
+            onCellClick={props.onCellClick}
+            onPendingClick={props.onPendingClick}
+            onSteal={props.onSteal}
+            onHover={setHover}
+          />
+        )
+      })}
+    </div>
+  )
+}
