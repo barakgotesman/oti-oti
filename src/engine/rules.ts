@@ -38,7 +38,7 @@ function draw(rack: readonly Tile[], bag: readonly Tile[]): { rack: Tile[]; bag:
   return { rack: [...rack, ...bag.slice(0, need)], bag: bag.slice(need) }
 }
 
-export function createGame(rng: Rng, names: readonly [string, string] = ['אתה', 'הבוט']): GameState {
+export function createGame(rng: Rng, names: readonly [string, string] = ['אתה', 'חתולי']): GameState {
   const bag = createBag(rng)
   const a = draw([], bag)
   const b = draw([], a.bag)

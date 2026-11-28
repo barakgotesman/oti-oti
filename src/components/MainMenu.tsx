@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { useAudioStore, useSfx } from '../audio/sfx'
 import { DIFFICULTY_HINTS, DIFFICULTY_LABELS, type Difficulty } from '../bot/config'
 import { GRID_SIZE, isPedestal, isPlayable, premiumAt, randomLayout } from '../engine/constants'
@@ -135,6 +136,7 @@ export function LoadingScreen() {
 
 export function MainMenu() {
   const store = useGameStore()
+  const navigate = useNavigate()
   const play = useSfx()
   const muted = useAudioStore((s) => s.muted)
   const toggleMuted = useAudioStore((s) => s.toggleMuted)
@@ -148,6 +150,7 @@ export function MainMenu() {
     store.setDifficulty(level)
     play('play')
     store.startGame()
+    navigate('/game')
     setChoosing(false)
   }
   const dialogOpen = showCredits
@@ -182,60 +185,6 @@ export function MainMenu() {
 
         {store.loadError && <p className="text-bad">טעינת המילון נכשלה: {store.loadError}</p>}
 
-        <div className="menu__buttons">
-          {inProgress && (
-            <button
-              ref={primaryRef}
-              className="btn btn--go menu__btn"
-              onClick={() => {
-                play('play')
-                store.resumeGame()
-              }}
-            >
-              המשך משחק
-            </button>
-          )}
-          {/* "New game" opens the difficulty choice right next to it; picking a level starts the game. */}
-          <div className="menu__newgame">
-            <button
-              ref={inProgress ? undefined : primaryRef}
-              className={`btn menu__btn ${inProgress || choosing ? 'btn--grey' : 'btn--go'} ${choosing ? 'menu__btn--compact' : ''}`}
-              disabled={!ready}
-              aria-expanded={choosing}
-              onClick={() => {
-                play('turn')
-                setChoosing((open) => !open)
-              }}
-            >
-              {!ready ? 'טוען מילון…' : choosing ? 'משחק חדש' : 'משחק חדש נגד הבוט'}
-            </button>
-
-            {choosing && (
-              <div className="menu__levels" role="group" aria-label="בחר רמת קושי כדי להתחיל">
-                {(Object.keys(DIFFICULTY_LABELS) as Difficulty[]).map((level) => (
-                  <button
-                    key={level}
-                    autoFocus={store.difficulty === level}
-                    title={DIFFICULTY_HINTS[level]}
-                    className={`btn menu__pill ${store.difficulty === level ? '' : 'btn--go'}`}
-                    onClick={() => startWith(level)}
-                  >
-                    {DIFFICULTY_LABELS[level]}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          {choosing && <p className="menu__levels-hint">בחר רמת קושי כדי להתחיל · Esc לביטול</p>}
-
-          <button className="btn btn--grey menu__btn" onClick={store.showHowTo}>
-            איך משחקים?
-          </button>
-          <button className="btn btn--grey menu__btn" onClick={toggleMuted} aria-pressed={muted}>
-            {muted ? '🔇 צליל כבוי' : '🔊 צליל פועל'}
-          </button>
-        </div>
-
         <p className="mt-2 text-xs text-white/80">
           גרסת POC · בהשראת המשחק "בונוס" מ-1993 ·{' '}
           <button className="underline" onClick={() => setShowCredits(true)}>
@@ -248,6 +197,61 @@ export function MainMenu() {
         </p>
       </div>
       </div>
+
+      {/* Like the original title screen: one row of chunky red keys along the bottom of the screen. */}
+      <nav className="menu__strip" aria-label="תפריט ראשי">
+        {choosing && (
+          <div className="menu__levels" role="group" aria-label="בחר רמת קושי כדי להתחיל">
+            <p className="menu__levels-hint">בחר רמת קושי כדי להתחיל · Esc לביטול</p>
+            <div className="menu__levels-row">
+              {(Object.keys(DIFFICULTY_LABELS) as Difficulty[]).map((level) => (
+                <button
+                  key={level}
+                  autoFocus={store.difficulty === level}
+                  title={DIFFICULTY_HINTS[level]}
+                  className={`menu__key ${store.difficulty === level ? 'menu__key--primary' : ''}`}
+                  onClick={() => startWith(level)}
+                >
+                  {DIFFICULTY_LABELS[level]}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="menu__keys">
+          {inProgress && (
+            <button
+              ref={primaryRef}
+              className="menu__key menu__key--primary"
+              onClick={() => {
+                play('play')
+                navigate('/game')
+              }}
+            >
+              המשך משחק
+            </button>
+          )}
+          {/* "New game" opens the difficulty choice above the row; picking a level starts the game. */}
+          <button
+            ref={inProgress ? undefined : primaryRef}
+            className={`menu__key ${inProgress ? '' : 'menu__key--primary'}`}
+            disabled={!ready}
+            aria-expanded={choosing}
+            onClick={() => {
+              play('turn')
+              setChoosing((open) => !open)
+            }}
+          >
+            {!ready ? 'טוען מילון…' : 'משחק חדש'}
+          </button>
+          <button className="menu__key" onClick={() => navigate('/how-to-play', { state: { from: 'menu' } })}>
+            איך משחקים?
+          </button>
+          <button className="menu__key" onClick={toggleMuted} aria-pressed={muted}>
+            {muted ? '🔇 צליל כבוי' : '🔊 צליל פועל'}
+          </button>
+        </div>
+      </nav>
 
       {showCredits && <CreditsDialog onClose={() => setShowCredits(false)} />}
     </main>

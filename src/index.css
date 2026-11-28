@@ -562,7 +562,7 @@
   .menu__scroll {
     position: absolute;
     top: 0;
-    bottom: 0;
+    bottom: var(--strip-h);
     right: 0;
     z-index: 1;
     display: flex;
@@ -619,55 +619,104 @@
     content: "";
     animation: dots 1.2s steps(4) infinite;
   }
-  .menu__buttons {
+  /*
+   * The bottom key strip, after the original: one row of chunky red keys on a dark band. Everything above it
+   * (content, board art) is laid out in the space that is left.
+   */
+  .menu {
+    --strip-h: clamp(86px, 15vh, 120px);
+  }
+  .menu__strip {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--strip-h);
+    padding-inline: clamp(10px, 3vw, 40px);
+    background: rgb(5 15 40 / 0.92);
+    border-top: 4px solid var(--color-gold);
+    box-shadow: 0 -4px 0 #000;
+  }
+  .menu__keys,
+  .menu__levels-row {
+    display: flex;
+    gap: clamp(8px, 1.2vw, 16px);
+    width: min(100%, 880px);
+  }
+  .menu__key {
+    flex: 1 1 0;
+    min-width: 0;
+    height: clamp(52px, 8.5vh, 70px);
+    padding: 4px 8px;
+    font-family: var(--font-display);
+    font-size: clamp(1.05rem, 1.7vw, 1.45rem);
+    line-height: 1.1;
+    text-wrap: balance;
+    color: #fff;
+    background: #c4161c;
+    border: 3px solid;
+    border-color: #ff8a8a #6e0a0a #6e0a0a #ff8a8a;
+    box-shadow: 0 0 0 2px #000, 4px 4px 0 2px #000;
+    text-shadow: 2px 2px 0 rgb(0 0 0 / 0.55);
+    transition: transform 80ms steps(2);
+  }
+  .menu__key:hover:not(:disabled) {
+    background: #dc2229;
+    transform: translate(-1px, -1px);
+  }
+  .menu__key:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 0 0 0 2px #000, 1px 1px 0 2px #000;
+  }
+  .menu__key:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  .menu__key:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 4px;
+  }
+  /* The main action, and the current difficulty: gold instead of red. */
+  .menu__key--primary {
+    color: var(--color-ink);
+    background: var(--color-gold);
+    border-color: var(--color-gold-light) var(--color-gold-dark) var(--color-gold-dark) var(--color-gold-light);
+    text-shadow: none;
+  }
+  .menu__key--primary:hover:not(:disabled) {
+    background: var(--color-gold-light);
+  }
+  /* The difficulty choice: a second row of keys that pops up just above the strip. */
+  .menu__levels {
+    position: absolute;
+    inset-inline: 0;
+    bottom: calc(100% + 14px);
     display: flex;
     flex-direction: column;
-    gap: clamp(8px, 1.4vh, 12px);
-    width: min(100%, 380px);
-    margin-top: 4px;
-  }
-  .menu__btn {
-    padding-block: clamp(7px, 1.2vh, 11px);
-    font-size: 1.25rem;
-  }
-  /* "New game" and, once it is clicked, the three difficulty buttons on the same row. */
-  .menu__newgame {
-    display: flex;
-    align-items: stretch;
+    align-items: center;
     gap: 8px;
-  }
-  .menu__newgame > .menu__btn {
-    flex: 1;
-  }
-  .menu__newgame > .menu__btn--compact {
-    flex: 0 0 auto;
-    padding-inline: 12px;
-    font-size: 1.05rem;
-  }
-  .menu__levels {
-    display: flex;
-    flex: 1;
-    gap: 6px;
     animation: levels-in 0.22s steps(4);
   }
-  .menu__pill {
-    flex: 1;
-    padding: 5px 4px;
-    font-size: 1.05rem;
+  .menu__levels-row {
+    width: min(100%, 560px);
   }
   .menu__levels-hint {
-    margin-top: -4px;
-    font-size: 0.8rem;
-    color: rgb(255 255 255 / 0.85);
+    padding: 2px 10px;
+    font-size: 0.85rem;
+    color: #fff;
+    background: rgb(5 15 40 / 0.85);
   }
 
   /* The title-screen copy of the real board: same classes, same tile sizing rules, tilted a little. */
   .menu__art {
     --ring: 0.66;
-    --cell: clamp(26px, min(3.9vw, 7vh), 54px);
+    --cell: clamp(24px, min(3.7vw, 5.8vh), 52px);
     position: absolute;
     left: 2vw;
-    top: 50%;
+    top: calc((100% - var(--strip-h)) / 2);
     transform: translateY(-50%) rotate(-12deg);
     pointer-events: none;
   }

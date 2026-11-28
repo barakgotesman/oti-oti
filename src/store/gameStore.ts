@@ -18,12 +18,7 @@ export interface Lift {
   readonly tiles: readonly Tile[]
 }
 
-export type Screen = 'menu' | 'game' | 'howto'
-
 interface GameStore {
-  screen: Screen
-  /** Where the how-to-play screen returns to when it is closed. */
-  howtoFrom: 'menu' | 'game'
   dict: Dictionary | null
   loadError: string | null
   game: GameState | null
@@ -49,14 +44,8 @@ interface GameStore {
   newGame: () => void
   /** Ends the game right now (the "סיום משחק" button); the higher score wins. */
   endGame: () => void
-  /** Starts a fresh game and leaves the menu. */
+  /** Starts a fresh game; the caller navigates to the game route. */
   startGame: () => void
-  /** Back to the main menu; a game in progress stays available as "continue". */
-  showMenu: () => void
-  resumeGame: () => void
-  /** Opens the how-to-play screen, remembering whether to go back to the menu or the game. */
-  showHowTo: () => void
-  closeHowTo: () => void
   setDifficulty: (difficulty: Difficulty) => void
   selectTile: (tileId: number | null) => void
   placeTile: (tileId: number, row: number, col: number) => boolean
@@ -152,8 +141,6 @@ export const useGameStore = create<GameStore>((set, get) => {
   }
 
   return {
-    screen: 'menu',
-    howtoFrom: 'menu',
     dict: null,
     loadError: null,
     game: null,
@@ -169,19 +156,23 @@ export const useGameStore = create<GameStore>((set, get) => {
     init: async () => {
       if (get().dict !== null) return
       try {
-        set({ dict: await loadDictionary() })
+        const dict = await loadDictionary()
+        // A game left unfinished before a refresh comes back with the dictionary in one update, so a route
+        // that needs the game (/game) never sees "dictionary loaded, game missing" and redirects by mistake.
+        const saved = readSavedGame()
+        if (saved !== null && get().game === null) {
+          set({
+            dict,
+            game: saved.game,
+            startedAt: saved.startedAt,
+            difficulty: saved.difficulty,
+            botConfig: DIFFICULTIES[saved.difficulty],
+          })
+        } else {
+          set({ dict })
+        }
       } catch (error) {
         set({ loadError: error instanceof Error ? error.message : 'טעינת המילון נכשלה' })
-      }
-      // Offer "continue" for a game left unfinished before the refresh; the menu stays up until the player resumes.
-      const saved = readSavedGame()
-      if (saved !== null && get().game === null) {
-        set({
-          game: saved.game,
-          startedAt: saved.startedAt,
-          difficulty: saved.difficulty,
-          botConfig: DIFFICULTIES[saved.difficulty],
-        })
       }
     },
 
@@ -204,19 +195,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     startGame: () => {
       get().newGame()
-      set({ screen: 'game' })
     },
-
-    showMenu: () => set({ screen: 'menu' }),
-
-    resumeGame: () => set({ screen: 'game' }),
-
-    showHowTo: () => {
-      const { screen, howtoFrom } = get()
-      set({ howtoFrom: screen === 'game' ? 'game' : screen === 'menu' ? 'menu' : howtoFrom, screen: 'howto' })
-    },
-
-    closeHowTo: () => set({ screen: get().howtoFrom }),
 
     setDifficulty: (difficulty) => {
       try {

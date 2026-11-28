@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import {
   FULL_RACK_BONUS,
   MAX_CONSECUTIVE_PASSES,
@@ -11,7 +12,6 @@ import { toDisplayWord } from '../engine/letters'
 import type { CheckResult } from '../engine/rules'
 import { tileFor } from '../engine/tiles'
 import type { Premium } from '../engine/types'
-import { useGameStore } from '../store/gameStore'
 import { buildHowToExamples, liftedBoard } from './howToExamples'
 import { MiniBoard } from './MiniBoard'
 import { PREMIUM_TIPS } from './Panels'
@@ -92,8 +92,11 @@ function Verdict({ check }: { check: CheckResult }) {
  * examples whose points come from the game's own rules. Esc or the buttons go back.
  */
 export function HowToPlay() {
-  const from = useGameStore((s) => s.howtoFrom)
-  const close = useGameStore((s) => s.closeHowTo)
+  const navigate = useNavigate()
+  const location = useLocation()
+  // The page that opened this guide says where "back" goes; a direct visit to the URL goes to the menu.
+  const from: 'menu' | 'game' = (location.state as { from?: string } | null)?.from === 'game' ? 'game' : 'menu'
+  const close = () => navigate(from === 'game' ? '/game' : '/')
   useEscape(close)
   const ex = useMemo(() => buildHowToExamples(), [])
 
@@ -112,13 +115,13 @@ export function HowToPlay() {
       <div className="howto__content">
         <Section n={1} title="המטרה והלוח">
           <p>
-            אתה והבוט בונים מילים בעברית על לוח משותף אחד, כמו בתשבץ. מי שצובר יותר נקודות כשהמשחק נגמר – מנצח.
+            אתה וחתולי בונים מילים בעברית על לוח משותף אחד, כמו בתשבץ. מי שצובר יותר נקודות כשהמשחק נגמר – מנצח.
           </p>
           <p>
             הלוח הוא ריבוע של 10×10 משבצות. סביב הגבול יש <strong>במות זהב</strong> קטנות עם בונוסים, וגם עליהן
             אפשר להניח אותיות. מיקום הבמות מוגרל מחדש בכל משחק.
           </p>
-          <Figure caption="לוח באמצע משחק. האותיות האדומות הן של הבוט, והאות עם המסגרת היא אות שאתה מניח עכשיו.">
+          <Figure caption="לוח באמצע משחק. האותיות האדומות הן של חתולי, והאות עם המסגרת היא אות שאתה מניח עכשיו.">
             <MiniBoard
               board={ex.overview.board}
               layout={ex.overview.layout}
@@ -284,7 +287,7 @@ export function HowToPlay() {
 
         <Section n={8} title="גניבת מילה">
           <p>
-            זו הדרך לקחת נקודות מהיריב. מילה של הבוט שמהבהבת באדום ניתנת לגנבה: לוחצים עליה, והאותיות שלה עולות
+            זו הדרך לקחת נקודות מהיריב. מילה של חתולי שמהבהבת באדום ניתנת לגנבה: לוחצים עליה, והאותיות שלה עולות
             אליך.
           </p>
           <ul className="howto__list">
@@ -294,7 +297,7 @@ export function HowToPlay() {
             <li>על גניבה מקבלים בונוס של +{STEAL_BONUS}.</li>
           </ul>
           <div className="howto__pair">
-            <Figure caption="לפני: דג של הבוט, מסומנת באדום.">
+            <Figure caption="לפני: דג של חתולי, מסומנת באדום.">
               <MiniBoard
                 board={ex.steal.board}
                 layout={ex.steal.layout}
@@ -303,7 +306,7 @@ export function HowToPlay() {
                 left={3}
                 rows={3}
                 cols={6}
-                label="המילה דג של הבוט מסומנת לגנבה"
+                label="המילה דג של חתולי מסומנת לגנבה"
               />
             </Figure>
             <Figure

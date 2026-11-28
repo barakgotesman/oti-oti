@@ -29,7 +29,7 @@ export function Rack(props: RackProps) {
   const { setNodeRef, isOver } = useDroppable({ id: 'tray' })
 
   const status = (() => {
-    if (!myTurn) return { text: 'התור של הבוט…', tone: 'text-white/70' }
+    if (!myTurn) return { text: 'התור של חתולי…', tone: 'text-white/70' }
     if (preview.status === 'invalid') return { text: preview.reason, tone: 'text-bad' }
     if (preview.status === 'valid') {
       const words = preview.words.map((w) => `${w.text} (${w.score})`).join(' · ')

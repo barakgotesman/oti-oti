@@ -50,7 +50,7 @@ export const PREMIUM_TIPS: Readonly<Record<Premium, string>> = {
  * @param event The move to describe.
  */
 export function describeEvent(event: GameEvent): string {
-  const who = event.player === 0 ? 'אתה' : 'הבוט'
+  const who = event.player === 0 ? 'אתה' : 'חתולי'
   const extra = event.extraWords.length > 0 ? ` (+ ${event.extraWords.join(', ')})` : ''
   const pot = event.potWon > 0 ? ` · קופה ${event.potWon}!` : ''
   switch (event.kind) {

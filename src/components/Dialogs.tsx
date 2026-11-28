@@ -132,7 +132,7 @@ export function InfoDialog({ log, onCredits, onHowTo, onClose }: InfoDialogProps
         ))}
       </div>
       <p className="mt-3 text-sm text-white/70">
-        גניבה: לחץ על מילה מהבוט שמהבהבת באדום. אותיותיה יעלו אליך. הוסף אות מהמחסן, סדר מחדש ושים בכל מקום חוקי.
+        גניבה: לחץ על מילה מחתולי שמהבהבת באדום. אותיותיה יעלו אליך. הוסף אות מהמחסן, סדר מחדש ושים בכל מקום חוקי.
       </p>
       <button className="btn btn--grey mt-3" onClick={onHowTo}>
         איך משחקים? (הסבר מלא עם דוגמאות)

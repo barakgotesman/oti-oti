@@ -9,6 +9,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router'
 import { MusicPlayer } from './audio/music'
 import { SfxProvider, useAudioStore, useSfx } from './audio/sfx'
 import { Board } from './components/Board'
@@ -30,18 +31,55 @@ import { BOT, HUMAN, handTiles, useGameStore, visibleBoard } from './store/gameS
 const HELP_SEEN_KEY = 'oti-oti:help-seen'
 
 /**
- * Root component: provides sound to the whole game.
+ * Root component: provides sound and music to the whole app and sets up the routes.
  */
 export default function App() {
   return (
     <SfxProvider>
       <MusicPlayer />
-      <Game />
+      <BrowserRouter>
+        <Root />
+      </BrowserRouter>
     </SfxProvider>
   )
 }
 
-function Game() {
+/**
+ * Starts loading the dictionary (and any saved game) behind the splash screen, then serves the routes:
+ * `/` main menu, `/game` the board, `/how-to-play` the guide. Unknown paths go back to the menu.
+ */
+function Root() {
+  const loadError = useGameStore((s) => s.loadError)
+
+  useEffect(() => {
+    void useGameStore.getState().init()
+  }, [])
+
+  // Keep the loading screen up long enough to see the logo's jump sequence, even if the dictionary is quick.
+  const [splashDone, setSplashDone] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSplashDone(true), 2200)
+    return () => clearTimeout(timer)
+  }, [])
+
+  if (loadError) return <MainMenu />
+  // The menu doesn't need the dictionary until a game starts (its new-game key shows "loading" until then).
+  if (!splashDone) return <LoadingScreen />
+  return (
+    <Routes>
+      <Route path="/" element={<MainMenu />} />
+      <Route path="/game" element={<GameScreen />} />
+      <Route path="/how-to-play" element={<HowToPlay />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}
+
+/**
+ * The game board screen (`/game`): drag-and-drop play, the bot's turns, sounds and dialogs.
+ * Sends the player back to the menu if there is no game to show (for example a direct visit with no save).
+ */
+function GameScreen() {
   const store = useGameStore()
   const { game, dict, pending, lift, lastEvent, rejectCount } = store
   const play = useSfx()
@@ -52,31 +90,20 @@ function Game() {
   const [shaking, setShaking] = useState(false)
   const [dialog, setDialog] = useState<'letters' | 'info' | 'credits' | null>(null)
 
-  useEffect(() => {
-    void store.init()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  const navigate = useNavigate()
 
   // First time in a game: show how to play once, then remember it was seen.
-  const inGame = store.screen === 'game' && game !== null
+  const hasGame = game !== null
   useEffect(() => {
-    if (!inGame) return
+    if (!hasGame) return
     try {
       if (window.localStorage.getItem(HELP_SEEN_KEY) !== null) return
       window.localStorage.setItem(HELP_SEEN_KEY, '1')
     } catch {
       return // Storage blocked: skip rather than nag on every game.
     }
-    store.showHowTo()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inGame])
-
-  // Keep the loading screen up long enough to see the logo's jump sequence, even if the dictionary is quick.
-  const [splashDone, setSplashDone] = useState(false)
-  useEffect(() => {
-    const timer = setTimeout(() => setSplashDone(true), 2200)
-    return () => clearTimeout(timer)
-  }, [])
+    navigate('/how-to-play', { state: { from: 'game' }, replace: true })
+  }, [hasGame, navigate])
 
   const turn = game?.turn
   const status = game?.status
@@ -127,10 +154,8 @@ function Game() {
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
 
-  if (store.loadError) return <MainMenu />
-  if (!splashDone || !dict) return <LoadingScreen />
-  if (store.screen === 'howto') return <HowToPlay />
-  if (store.screen === 'menu' || !game) return <MainMenu />
+  if (!dict) return <LoadingScreen />
+  if (!game) return <Navigate to="/" replace />
 
   const board = visibleBoard(game, lift)
   const hand = handTiles(game, lift)
@@ -215,7 +240,7 @@ function Game() {
           myTurn={myTurn}
           canExchange={game.bag.length >= RACK_SIZE}
           onToggleMuted={toggleMuted}
-          onMenu={store.showMenu}
+          onMenu={() => navigate('/')}
           onExchange={store.exchange}
           onLetters={() => setDialog('letters')}
           onInfo={() => setDialog('info')}
@@ -258,9 +283,9 @@ function Game() {
             />
           </section>
 
-          <PlayerPanel title="שחקן ב׳ · הבוט" score={bot.score} active={!myTurn && game.status === 'playing'}>
+          <PlayerPanel title="שחקן ב׳ · חתולי" score={bot.score} active={!myTurn && game.status === 'playing'}>
             <Mascot crop="head" size={70} mood={botMood} title="חתול הליצן, היריב שלך" />
-            <div className="pp__backs" aria-label={`${botRackCount} אותיות במחסן של הבוט`}>
+            <div className="pp__backs" aria-label={`${botRackCount} אותיות במחסן של חתולי`}>
               {Array.from({ length: botRackCount }, (_, i) => (
                 <div key={i} className="tile tile--back" />
               ))}
@@ -284,7 +309,7 @@ function Game() {
           onCredits={() => setDialog('credits')}
           onHowTo={() => {
             setDialog(null)
-            store.showHowTo()
+            navigate('/how-to-play', { state: { from: 'game' } })
           }}
         />
       )}
@@ -314,7 +339,7 @@ function Game() {
                   ? 'תיקו!'
                   : game.players[0].score > game.players[1].score
                     ? 'ניצחת! 🎉'
-                    : 'הבוט ניצח הפעם'}
+                    : 'חתולי ניצח הפעם'}
               </h2>
               <p className="text-xl">
                 {game.players[0].name} {game.players[0].score} · {game.players[1].name} {game.players[1].score}
@@ -323,7 +348,7 @@ function Game() {
               <button className="btn btn--go" onClick={store.newGame}>
                 משחק חדש
               </button>
-              <button className="btn btn--grey" onClick={store.showMenu}>
+              <button className="btn btn--grey" onClick={() => navigate('/')}>
                 תפריט ראשי
               </button>
             </div>
