@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { GRID_SIZE, isPedestal, isPlayable, premiumAt } from '../engine/constants'
 import { cellKey, wordCells } from '../engine/grid'
 import type { Board as BoardModel, BoardLayout, BoardTile, Placement, WordRef } from '../engine/types'
+import { PREMIUM_TIPS } from './Panels'
 import { PixelIcon } from './PixelIcon'
 import { DraggableTile, TileView } from './Tile'
 
@@ -43,11 +44,21 @@ interface CellProps {
   onHover: (word: WordRef | null) => void
 }
 
+/**
+ * One square of the board: a drop target that shows its bonus icon (with a tooltip), a placed tile,
+ * or a tile resting there before the move is submitted.
+ */
 function BoardCell(props: CellProps) {
   const { layout, row, col, boardTile, pending, final, steal, hot } = props
   const premium = premiumAt(layout, row, col)
   const occupied = boardTile !== null
   const { setNodeRef, isOver } = useDroppable({ id: `cell-${row}-${col}`, data: { row, col }, disabled: occupied })
+
+  // The tooltip names the bonus while its icon is still showing; it opens below near the top edge and
+  // hugs the side near the left/right edges so it never gets clipped.
+  const tip = !occupied && !pending && premium ? PREMIUM_TIPS[premium] : undefined
+  const tipY = row <= 2 ? 'below' : 'above'
+  const tipX = col <= 2 ? 'start' : col >= GRID_SIZE - 3 ? 'end' : 'mid'
 
   const classes = [
     'cell',
@@ -66,6 +77,9 @@ function BoardCell(props: CellProps) {
       style={{ gridRow: row + 1, gridColumn: col + 1 }}
       onClick={!occupied && !pending ? () => props.onCellClick(row, col) : undefined}
       data-cell={`${row},${col}`}
+      data-tip={tip}
+      data-tip-y={tip ? tipY : undefined}
+      data-tip-x={tip ? tipX : undefined}
     >
       {boardTile ? (
         <TileView
