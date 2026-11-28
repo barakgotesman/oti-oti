@@ -7,6 +7,7 @@ import { clearCells, inBounds, wordCells } from '../engine/grid'
 import { mulberry32, type Rng } from '../engine/rng'
 import { applyMove, createGame } from '../engine/rules'
 import type { Board, GameEvent, GameState, Move, Placement, Tile, WordRef } from '../engine/types'
+import { deserializeGame, serializeGame, type SavedGame } from './persistence'
 
 export const HUMAN = 0
 export const BOT = 1
@@ -79,6 +80,37 @@ function readDifficulty(): Difficulty {
   return 'medium'
 }
 
+const SAVE_KEY = 'oti-oti:save'
+
+/**
+ * Stores the game in progress so a refresh can offer "continue"; a finished game clears the save instead.
+ * Storage failures are ignored: the game just won't survive a refresh.
+ *
+ * @param game The state to remember.
+ * @param difficulty The bot difficulty it is being played at.
+ * @param startedAt When the game began (ms since epoch), for the clock.
+ */
+function persistGame(game: GameState, difficulty: Difficulty, startedAt: number): void {
+  try {
+    if (game.status === 'over') window.localStorage.removeItem(SAVE_KEY)
+    else window.localStorage.setItem(SAVE_KEY, serializeGame({ game, difficulty, startedAt }))
+  } catch {
+    // Storage blocked or full: carry on without saving.
+  }
+}
+
+/**
+ * The game saved by `persistGame`, or `null` if there is none or it can't be read.
+ */
+function readSavedGame(): SavedGame | null {
+  try {
+    const raw = window.localStorage.getItem(SAVE_KEY)
+    return raw === null ? null : deserializeGame(raw)
+  } catch {
+    return null
+  }
+}
+
 /** Bumped on every new game so a stale bot turn can't land in a fresh game. */
 let epoch = 0
 const newRng = (): Rng => mulberry32((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0)
@@ -110,6 +142,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       return false
     }
     set({ game: result.state, lastEvent: result.event, ...idle })
+    persistGame(result.state, get().difficulty, get().startedAt)
     return true
   }
 
@@ -134,25 +167,33 @@ export const useGameStore = create<GameStore>((set, get) => {
       } catch (error) {
         set({ loadError: error instanceof Error ? error.message : 'טעינת המילון נכשלה' })
       }
+      // Offer "continue" for a game left unfinished before the refresh; the menu stays up until the player resumes.
+      const saved = readSavedGame()
+      if (saved !== null && get().game === null) {
+        set({
+          game: saved.game,
+          startedAt: saved.startedAt,
+          difficulty: saved.difficulty,
+          botConfig: DIFFICULTIES[saved.difficulty],
+        })
+      }
     },
 
     newGame: () => {
       epoch++
-      set({
-        game: createGame(newRng()),
-        lastEvent: null,
-        botThinking: false,
-        startedAt: Date.now(),
-        endedAt: null,
-        ...idle,
-      })
+      const game = createGame(newRng())
+      const startedAt = Date.now()
+      set({ game, lastEvent: null, botThinking: false, startedAt, endedAt: null, ...idle })
+      persistGame(game, get().difficulty, startedAt)
     },
 
     endGame: () => {
       const { game } = get()
       if (game === null || game.status === 'over') return
       epoch++ // a bot turn still in flight must not land after the game is over
-      set({ game: { ...game, status: 'over' }, botThinking: false, endedAt: Date.now(), ...idle })
+      const over: GameState = { ...game, status: 'over' }
+      set({ game: over, botThinking: false, endedAt: Date.now(), ...idle })
+      persistGame(over, get().difficulty, get().startedAt)
     },
 
     startGame: () => {
@@ -245,7 +286,10 @@ export const useGameStore = create<GameStore>((set, get) => {
       const move = chooseBotMove(current, dict, botConfig, rng)
       const result = applyMove(current, move, dict, rng)
       set({ botThinking: false })
-      if (result.ok) set({ game: result.state, lastEvent: result.event })
+      if (result.ok) {
+        set({ game: result.state, lastEvent: result.event })
+        persistGame(result.state, get().difficulty, get().startedAt)
+      }
     },
   }
 })

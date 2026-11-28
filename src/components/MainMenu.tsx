@@ -150,7 +150,7 @@ const RULES: readonly string[] = [
  *
  * @param props.onClose Called when the player dismisses the dialog.
  */
-function RulesDialog({ onClose }: { onClose: () => void }) {
+export function RulesDialog({ onClose }: { onClose: () => void }) {
   useEscape(onClose)
   return (
     <div

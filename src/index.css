@@ -680,6 +680,25 @@
   .score-pop {
     animation: score-pop 1.2s steps(8) forwards;
   }
+  .stats-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+  }
+  .stats-table th,
+  .stats-table td {
+    padding: 4px 8px;
+    border-bottom: 1px dashed #2a3a68;
+  }
+  .stats-table thead th {
+    color: var(--color-gold);
+    font-family: var(--font-display);
+  }
+  .stats-table tbody th {
+    text-align: start;
+    font-weight: 500;
+    color: rgb(255 255 255 / 0.7);
+  }
 }
 
 @keyframes tile-drop {

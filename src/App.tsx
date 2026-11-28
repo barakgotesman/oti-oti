@@ -12,18 +12,24 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { SfxProvider, useAudioStore, useSfx } from './audio/sfx'
 import { Board } from './components/Board'
 import { CreditsDialog } from './components/Credits'
-import { InfoDialog, LettersDialog } from './components/Dialogs'
+import { InfoDialog, LettersDialog, StatsTable } from './components/Dialogs'
 import { PlayerPanel, TopBar } from './components/Hud'
 import { Mascot, type MascotMood } from './components/Mascot'
-import { LoadingScreen, MainMenu } from './components/MainMenu'
+import { LoadingScreen, MainMenu, RulesDialog } from './components/MainMenu'
 import { Rack } from './components/Rack'
 import { TileView } from './components/Tile'
 import { RACK_SIZE } from './engine/constants'
 import { cellKey, finalLetterCells, inBounds, stealableWords, wordCells } from './engine/grid'
 import { previewMove } from './engine/preview'
+import { computeStats } from './engine/stats'
 import type { Tile, WordRef } from './engine/types'
 import { BOT, HUMAN, handTiles, useGameStore, visibleBoard } from './store/gameStore'
 
+const HELP_SEEN_KEY = 'oti-oti:help-seen'
+
+/**
+ * Root component: provides sound to the whole game.
+ */
 export default function App() {
   return (
     <SfxProvider>
@@ -41,12 +47,25 @@ function Game() {
   /** The tile being dragged and its on-screen size, so the floating copy matches the original exactly. */
   const [dragging, setDragging] = useState<{ tile: Tile; size: number } | null>(null)
   const [shaking, setShaking] = useState(false)
-  const [dialog, setDialog] = useState<'letters' | 'info' | 'credits' | null>(null)
+  const [dialog, setDialog] = useState<'letters' | 'info' | 'credits' | 'rules' | null>(null)
 
   useEffect(() => {
     void store.init()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // First time in a game: show how to play once, then remember it was seen.
+  const inGame = store.screen === 'game' && game !== null
+  useEffect(() => {
+    if (!inGame) return
+    try {
+      if (window.localStorage.getItem(HELP_SEEN_KEY) !== null) return
+      window.localStorage.setItem(HELP_SEEN_KEY, '1')
+    } catch {
+      return // Storage blocked: skip rather than nag on every game.
+    }
+    setDialog('rules')
+  }, [inGame])
 
   // Keep the loading screen up long enough to see the logo's jump sequence, even if the dictionary is quick.
   const [splashDone, setSplashDone] = useState(false)
@@ -257,6 +276,7 @@ function Game() {
         <InfoDialog log={game.log} onClose={() => setDialog(null)} onCredits={() => setDialog('credits')} />
       )}
       {dialog === 'credits' && <CreditsDialog onClose={() => setDialog(null)} />}
+      {dialog === 'rules' && <RulesDialog onClose={() => setDialog(null)} />}
 
       <DragOverlay dropAnimation={null}>
         {dragging && (
@@ -287,6 +307,7 @@ function Game() {
               <p className="text-xl">
                 {game.players[0].name} {game.players[0].score} · {game.players[1].name} {game.players[1].score}
               </p>
+              <StatsTable names={[game.players[0].name, game.players[1].name]} stats={computeStats(game)} />
               <button className="btn btn--go" onClick={store.newGame}>
                 משחק חדש
               </button>
