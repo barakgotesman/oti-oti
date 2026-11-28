@@ -1,7 +1,8 @@
-import type { GameEvent, Premium } from '../engine/types'
+import { DISTRIBUTION } from '../engine/tiles'
+import type { BaseLetter, GameEvent, Premium } from '../engine/types'
 
 /**
- * The small two-word tile logo used in headers.
+ * The small two-word tile logo used in headers, with each tile showing its real point value.
  *
  * @param props.size Tile edge length in pixels.
  */
@@ -14,7 +15,7 @@ export function Logo({ size = 46 }: { size?: number }) {
           {word.map((letter, i) => (
             <div key={i} className="tile">
               {letter}
-              <span className="tile__points">{[1, 2, 3, 4][i]}</span>
+              <span className="tile__points">{DISTRIBUTION[letter as BaseLetter].points}</span>
             </div>
           ))}
         </div>

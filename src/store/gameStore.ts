@@ -18,10 +18,12 @@ export interface Lift {
   readonly tiles: readonly Tile[]
 }
 
-export type Screen = 'menu' | 'game'
+export type Screen = 'menu' | 'game' | 'howto'
 
 interface GameStore {
   screen: Screen
+  /** Where the how-to-play screen returns to when it is closed. */
+  howtoFrom: 'menu' | 'game'
   dict: Dictionary | null
   loadError: string | null
   game: GameState | null
@@ -52,6 +54,9 @@ interface GameStore {
   /** Back to the main menu; a game in progress stays available as "continue". */
   showMenu: () => void
   resumeGame: () => void
+  /** Opens the how-to-play screen, remembering whether to go back to the menu or the game. */
+  showHowTo: () => void
+  closeHowTo: () => void
   setDifficulty: (difficulty: Difficulty) => void
   selectTile: (tileId: number | null) => void
   placeTile: (tileId: number, row: number, col: number) => boolean
@@ -148,6 +153,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
   return {
     screen: 'menu',
+    howtoFrom: 'menu',
     dict: null,
     loadError: null,
     game: null,
@@ -204,6 +210,13 @@ export const useGameStore = create<GameStore>((set, get) => {
     showMenu: () => set({ screen: 'menu' }),
 
     resumeGame: () => set({ screen: 'game' }),
+
+    showHowTo: () => {
+      const { screen, howtoFrom } = get()
+      set({ howtoFrom: screen === 'game' ? 'game' : screen === 'menu' ? 'menu' : howtoFrom, screen: 'howto' })
+    },
+
+    closeHowTo: () => set({ screen: get().howtoFrom }),
 
     setDifficulty: (difficulty) => {
       try {

@@ -34,6 +34,12 @@ const CREDITS: readonly CreditEntry[] = [
     href: 'https://fonts.google.com/',
   },
   {
+    name: 'Tile-Clack Heist — פס הקול של המשחק',
+    what: 'מוזיקת רקע שנוצרה ב-Suno במיוחד לפרויקט',
+    license: 'נוצרה בתוכנית מנוי של Suno (שימוש לפי תנאי Suno)',
+    href: 'https://suno.com/',
+  },
+  {
     name: 'React, Vite, Tailwind CSS, Zustand, dnd-kit, use-sound / Howler.js',
     what: 'ספריות הקוד שהמשחק בנוי עליהן',
     license: 'MIT',
@@ -89,7 +95,7 @@ export function CreditsDialog({ onClose }: CreditsDialogProps) {
 
           <p className="text-white/80">
             המילון ורשימת השכיחות משוחררים תחת רישיונות העתק-שמאל (AGPL ו-CC BY-SA), ולכן גם קוד המשחק פתוח.
-            כל אפקטי הקול והגרפיקה הפיקסלית נוצרו במיוחד לפרויקט.
+            אפקטי הקול והגרפיקה הפיקסלית נוצרו במיוחד לפרויקט.
           </p>
 
           <div className="flex flex-wrap items-center justify-between gap-3">

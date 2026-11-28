@@ -1,23 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAudioStore, useSfx } from '../audio/sfx'
 import { DIFFICULTY_HINTS, DIFFICULTY_LABELS, type Difficulty } from '../bot/config'
-import { useEscape } from './useEscape'
 import { GRID_SIZE, isPedestal, isPlayable, premiumAt, randomLayout } from '../engine/constants'
-import { normalize } from '../engine/letters'
 import { mulberry32 } from '../engine/rng'
-import { DISTRIBUTION } from '../engine/tiles'
-import type { BaseLetter, Tile } from '../engine/types'
+import { tileFor } from '../engine/tiles'
+import type { Tile } from '../engine/types'
 import { useGameStore } from '../store/gameStore'
 import { CreditsDialog, SOURCE_URL } from './Credits'
 import { Mascot } from './Mascot'
 import { PixelIcon } from './PixelIcon'
 import { TileView } from './Tile'
-
-/** Tiles hold base letters; words written with a final form (like סוף) are folded first. */
-const tileFor = (letter: string, id: number): Tile => {
-  const base = normalize(letter) as BaseLetter
-  return { id, letter: base, points: DISTRIBUTION[base].points }
-}
 
 /**
  * The crossword shown on the title-screen board. Coordinates are the real board's (the core is rows and
@@ -86,8 +78,13 @@ function TitleBoard() {
 /** Seconds between one tile's jump and the next, so the letters hop in reading order. */
 const JUMP_STAGGER = 0.13
 
-/** The two-row "אותי אותי" tile logo. When `animated`, every tile jumps in turn, first letter to last. */
-export function BigLogo({ animated = false }: { animated?: boolean }) {
+/**
+ * The two-row "אותי אותי" tile logo.
+ *
+ * @param props.animated Every tile jumps in turn, first letter to last, without a break (loading screen).
+ * @param props.idle A calmer loop for the main menu: one hop wave through the letters, a rest, repeat.
+ */
+export function BigLogo({ animated = false, idle = false }: { animated?: boolean; idle?: boolean }) {
   const rows = [
     { word: 'אותי', tilt: -2 },
     { word: 'אותי', tilt: 2 },
@@ -95,7 +92,7 @@ export function BigLogo({ animated = false }: { animated?: boolean }) {
   let order = 0
   return (
     <div
-      className={`menu__logo relative flex flex-col gap-3 ${animated ? 'menu__logo--animated' : ''}`}
+      className={`menu__logo relative flex flex-col gap-3 ${animated ? 'menu__logo--animated' : ''} ${idle ? 'menu__logo--idle' : ''}`}
       aria-label="אותי אותי"
       style={{ ['--tile' as string]: 'clamp(38px, min(6.4vw, 9.5vh), 84px)' }}
     >
@@ -109,8 +106,8 @@ export function BigLogo({ animated = false }: { animated?: boolean }) {
               <TileView
                 key={index}
                 tile={tileFor(letter, 100 + index)}
-                className={`menu__logo-tile ${animated ? 'tile--jump' : ''}`}
-                style={animated ? { animationDelay: `${index * JUMP_STAGGER}s` } : undefined}
+                className={`menu__logo-tile ${animated ? 'tile--jump' : ''} ${idle ? 'tile--hop' : ''}`}
+                style={animated || idle ? { animationDelay: `${index * JUMP_STAGGER}s` } : undefined}
               />
             )
           })}
@@ -136,58 +133,11 @@ export function LoadingScreen() {
   )
 }
 
-const RULES: readonly string[] = [
-  'זה לוח אחד משותף: אתה והבוט בונים עליו מילים, כמו בתשבץ. הראשון מניח מילה שעוברת דרך אחד מארבעת כוכבי המרכז.',
-  'גרור אותיות מהמחסן ללוח. כל מילה חדשה חייבת להיצמד לאותיות שכבר על הלוח, וכל המילים שנוצרות חייבות להיות במילון.',
-  'הלוח אינו ריבוע שטוח: סביב הגבול יש במות זהב קטנות עם פירות ויהלומים, וגם עליהן אפשר להניח אותיות (למשל להאריך מילה החוצה). המיקום שלהן מוגרל מחדש בכל משחק, כך שהלוח תמיד שונה. דובדבן אות ×2, ענבים אות ×3, תפוח מילה ×2, אבטיח מילה ×3 — רק על אותיות חדשות.',
-  'יהלום = קופה! כל מהלך מוסיף לקופה, ומי שמניח אות על יהלום לוקח את כולה.',
-  'גניבת מילה: לחץ על מילה של הבוט שאין אחרת חוצה אותה. אותיותיה עולות אליך, מוסיפים אות אחת לפחות מהמחסן, מסדרים מחדש (אפשר גם בסדר אחר) ומניחים בכל מקום חוקי. יש בונוס על גניבה.',
-  'מניחים כל 7 האותיות במהלך אחד? בונוס ענק. המשחק נגמר כשהשקית ריקה, או אחרי ארבעה דילוגים ברצף.',
-]
-
-/**
- * "How to play" dialog. Closes on Escape, on the backdrop, or with its buttons.
- *
- * @param props.onClose Called when the player dismisses the dialog.
- */
-export function RulesDialog({ onClose }: { onClose: () => void }) {
-  useEscape(onClose)
-  return (
-    <div
-      className="fixed inset-0 z-30 flex items-center justify-center bg-black/70 p-4"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="איך משחקים?"
-    >
-      <div className="win max-h-[90vh] max-w-xl overflow-y-auto" onClick={(event) => event.stopPropagation()}>
-        <div className="win__title">
-          <span>איך משחקים?</span>
-          <button className="text-xl leading-none" onClick={onClose} aria-label="סגור">
-            ✕
-          </button>
-        </div>
-        <ol className="win__body flex list-decimal flex-col gap-3 ps-8 pe-4 text-base leading-relaxed">
-          {RULES.map((rule) => (
-            <li key={rule}>{rule}</li>
-          ))}
-        </ol>
-        <div className="win__body pt-0 text-end">
-          <button className="btn btn--go" onClick={onClose}>
-            הבנתי
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export function MainMenu() {
   const store = useGameStore()
   const play = useSfx()
   const muted = useAudioStore((s) => s.muted)
   const toggleMuted = useAudioStore((s) => s.toggleMuted)
-  const [showRules, setShowRules] = useState(false)
   const [showCredits, setShowCredits] = useState(false)
   const ready = store.dict !== null
   const inProgress = store.game !== null && store.game.status === 'playing'
@@ -200,7 +150,7 @@ export function MainMenu() {
     store.startGame()
     setChoosing(false)
   }
-  const dialogOpen = showRules || showCredits
+  const dialogOpen = showCredits
   useEffect(() => {
     if (!choosing || dialogOpen) return
     const onKey = (event: KeyboardEvent) => {
@@ -226,7 +176,7 @@ export function MainMenu() {
 
       <div className="menu__scroll">
       <div className="menu__content">
-        <BigLogo />
+        <BigLogo idle />
         <p className="font-display text-4xl text-white [text-shadow:3px_3px_0_#000]">משחק מילים</p>
         <p className="max-w-sm text-lg text-white/90">בונים שורות, צוברים בונוס, גונבים מילים.</p>
 
@@ -278,7 +228,7 @@ export function MainMenu() {
           </div>
           {choosing && <p className="menu__levels-hint">בחר רמת קושי כדי להתחיל · Esc לביטול</p>}
 
-          <button className="btn btn--grey menu__btn" onClick={() => setShowRules(true)}>
+          <button className="btn btn--grey menu__btn" onClick={store.showHowTo}>
             איך משחקים?
           </button>
           <button className="btn btn--grey menu__btn" onClick={toggleMuted} aria-pressed={muted}>
@@ -299,7 +249,6 @@ export function MainMenu() {
       </div>
       </div>
 
-      {showRules && <RulesDialog onClose={() => setShowRules(false)} />}
       {showCredits && <CreditsDialog onClose={() => setShowCredits(false)} />}
     </main>
   )

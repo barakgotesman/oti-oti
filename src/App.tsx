@@ -9,13 +9,15 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { MusicPlayer } from './audio/music'
 import { SfxProvider, useAudioStore, useSfx } from './audio/sfx'
 import { Board } from './components/Board'
 import { CreditsDialog } from './components/Credits'
 import { InfoDialog, LettersDialog, StatsTable } from './components/Dialogs'
 import { PlayerPanel, TopBar } from './components/Hud'
 import { Mascot, type MascotMood } from './components/Mascot'
-import { LoadingScreen, MainMenu, RulesDialog } from './components/MainMenu'
+import { HowToPlay } from './components/HowToPlay'
+import { LoadingScreen, MainMenu } from './components/MainMenu'
 import { Rack } from './components/Rack'
 import { TileView } from './components/Tile'
 import { RACK_SIZE } from './engine/constants'
@@ -33,6 +35,7 @@ const HELP_SEEN_KEY = 'oti-oti:help-seen'
 export default function App() {
   return (
     <SfxProvider>
+      <MusicPlayer />
       <Game />
     </SfxProvider>
   )
@@ -47,7 +50,7 @@ function Game() {
   /** The tile being dragged and its on-screen size, so the floating copy matches the original exactly. */
   const [dragging, setDragging] = useState<{ tile: Tile; size: number } | null>(null)
   const [shaking, setShaking] = useState(false)
-  const [dialog, setDialog] = useState<'letters' | 'info' | 'credits' | 'rules' | null>(null)
+  const [dialog, setDialog] = useState<'letters' | 'info' | 'credits' | null>(null)
 
   useEffect(() => {
     void store.init()
@@ -64,7 +67,8 @@ function Game() {
     } catch {
       return // Storage blocked: skip rather than nag on every game.
     }
-    setDialog('rules')
+    store.showHowTo()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inGame])
 
   // Keep the loading screen up long enough to see the logo's jump sequence, even if the dictionary is quick.
@@ -125,6 +129,7 @@ function Game() {
 
   if (store.loadError) return <MainMenu />
   if (!splashDone || !dict) return <LoadingScreen />
+  if (store.screen === 'howto') return <HowToPlay />
   if (store.screen === 'menu' || !game) return <MainMenu />
 
   const board = visibleBoard(game, lift)
@@ -273,10 +278,17 @@ function Game() {
 
       {dialog === 'letters' && <LettersDialog onClose={() => setDialog(null)} />}
       {dialog === 'info' && (
-        <InfoDialog log={game.log} onClose={() => setDialog(null)} onCredits={() => setDialog('credits')} />
+        <InfoDialog
+          log={game.log}
+          onClose={() => setDialog(null)}
+          onCredits={() => setDialog('credits')}
+          onHowTo={() => {
+            setDialog(null)
+            store.showHowTo()
+          }}
+        />
       )}
       {dialog === 'credits' && <CreditsDialog onClose={() => setDialog(null)} />}
-      {dialog === 'rules' && <RulesDialog onClose={() => setDialog(null)} />}
 
       <DragOverlay dropAnimation={null}>
         {dragging && (

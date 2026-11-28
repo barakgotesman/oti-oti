@@ -169,6 +169,7 @@ The game ships data derived from copyleft sources, so the public site must credi
 | React, Vite, Tailwind CSS, Zustand, dnd-kit, use-sound / Howler.js | App code | MIT | Keep license notices (bundled automatically in `package-lock` deps) |
 | **Bonus (בונוס)**, Matach 1993 | Inspiration only (layout, theme) | Copyrighted | Do not ship its screenshots, sprites or sounds. `src/refs/` is local reference material and stays git-ignored. Say it is an independent tribute, not affiliated |
 | Sound effects, pixel sprites, tile art | In-game assets | Original, made for this project (`scripts/generate_sounds.py`, `PixelIcon.tsx`) | None |
+| **"Tile-Clack Heist"** soundtrack (`public/music/soundtrack.mp3`) | Looping background music | Generated with **Suno** for this project | Follow Suno's terms: commercial use needs a paid plan active when the track was generated; credit Suno in the credits dialog |
 
 * **The web app must show credits:** a "קרדיטים ורישיונות" dialog (`src/components/Credits.tsx`) reachable from the main menu and from the in-game footer, listing every row above with its license and link, plus a **"קוד המקור"** link to the GitHub repository (the AGPL source offer).
 * **Keep it in sync:** whenever a dataset, font, library or asset is added/removed, update both the table above and the `CREDITS` list in `Credits.tsx` in the same change.

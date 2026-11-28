@@ -107,6 +107,8 @@ export function StatsTable({ names, stats }: { names: readonly [string, string];
 interface InfoDialogProps {
   log: readonly GameEvent[]
   onCredits: () => void
+  /** Opens the full how-to-play screen. */
+  onHowTo: () => void
   onClose: () => void
 }
 
@@ -116,7 +118,7 @@ interface InfoDialogProps {
  * @param props.log Every move played so far, oldest first.
  * @param props.onCredits Opens the credits dialog.
  */
-export function InfoDialog({ log, onCredits, onClose }: InfoDialogProps) {
+export function InfoDialog({ log, onCredits, onHowTo, onClose }: InfoDialogProps) {
   const recent = [...log].reverse()
   return (
     <Modal title="מקרא ויומן" onClose={onClose}>
@@ -132,6 +134,9 @@ export function InfoDialog({ log, onCredits, onClose }: InfoDialogProps) {
       <p className="mt-3 text-sm text-white/70">
         גניבה: לחץ על מילה מהבוט שמהבהבת באדום. אותיותיה יעלו אליך. הוסף אות מהמחסן, סדר מחדש ושים בכל מקום חוקי.
       </p>
+      <button className="btn btn--grey mt-3" onClick={onHowTo}>
+        איך משחקים? (הסבר מלא עם דוגמאות)
+      </button>
 
       <h3 className="mb-1 mt-4 font-display text-lg text-gold">יומן מהלכים</h3>
       {recent.length === 0 ? (
