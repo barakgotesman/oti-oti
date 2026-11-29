@@ -405,6 +405,34 @@ describe('bot', () => {
     )
   })
 
+  it('caps the tiles an easy bot places in one play', () => {
+    const state = stateWith(emptyBoard(), 'שלומדגל')
+    const plays = findPlays(state, dict, DIFFICULTIES.easy)
+    expect(plays.length).toBeGreaterThan(0)
+    for (const candidate of plays) {
+      if (candidate.move.kind !== 'play') continue
+      expect(candidate.move.placements.length).toBeLessThanOrEqual(DIFFICULTIES.easy.maxTilesPerPlay)
+    }
+  })
+
+  it('scores easy below medium below hard on average over seeded turns', () => {
+    const { board } = put(emptyBoard(), CENTER, CENTER, 'across', 'שלומ', 1)
+    const state = { ...stateWith(board, 'אבדגלחט'), turn: 0 as const }
+    const average = (level: 'easy' | 'medium' | 'hard'): number => {
+      let total = 0
+      const runs = 60
+      for (let seed = 1; seed <= runs; seed++) {
+        const move = chooseBotMove(state, dict, DIFFICULTIES[level], mulberry32(seed))
+        const result = applyMove(state, move, dict, mulberry32(seed))
+        if (result.ok) total += result.state.players[0].score - state.players[0].score
+      }
+      return total / runs
+    }
+    const [easy, medium, hard] = [average('easy'), average('medium'), average('hard')]
+    expect(easy).toBeLessThan(medium)
+    expect(medium).toBeLessThan(hard)
+  })
+
   it('plays a whole bot-vs-bot game to a legal end', () => {
     const rng = mulberry32(99)
     let state = createGame(mulberry32(42))

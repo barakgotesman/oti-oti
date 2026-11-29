@@ -89,7 +89,7 @@ export function findPlays(state: GameState, dict: Dictionary, config: BotDifficu
             if (empty && isStart(row, col)) anchored = true
           }
           const need = fixed.filter((t) => t === null).length
-          if (!onBoard || !anchored || need < 1 || need > me.rack.length) continue
+          if (!onBoard || !anchored || need < 1 || need > Math.min(me.rack.length, config.maxTilesPerPlay)) continue
           if (empty && !Array.from({ length }, (_, k) => at(line, start + k)).some((c) => isStart(c.row, c.col))) continue
 
           const fixedLetters = fixed.flatMap((t) => (t === null ? [] : [t.letter])).join('')
@@ -121,7 +121,7 @@ export function findPlays(state: GameState, dict: Dictionary, config: BotDifficu
 }
 
 /**
- * Steals the bot "notices": each stealable word is only examined with probability stealDetectionChance.
+ * Steals the bot "notices": with probability stealDetectionChance per turn it looks for steals at all.
  * The lifted word is re-laid in the same row/column, shifted so the longer word still covers its old spot.
  */
 export function findSteals(
@@ -133,9 +133,9 @@ export function findSteals(
   const me = state.players[state.turn]
   const subsets = rackSubsetsBySize(me.rack)
   const out: Candidate[] = []
+  if (rng() >= config.stealDetectionChance) return out
 
   for (const victim of stealableWords(state.board, me.id)) {
-    if (rng() >= config.stealDetectionChance) continue
     const victimTiles = wordCells(victim).map(({ row, col }) => state.board[row][col]!.tile)
     for (let add = 1; add <= config.maxAnagramComplexity; add++) {
       for (const subset of subsets[add] ?? []) {
@@ -164,10 +164,33 @@ export function findSteals(
   return out
 }
 
-/** Weighted-random pick among the best `poolSize` candidates, so the bot is not a perfect solver. */
-export function pickCandidate(candidates: readonly Candidate[], poolSize: number, rng: Rng): Candidate | null {
+/** Identity of a candidate by the letters it lays down, used to drop near-duplicate shifts of one play. */
+function candidateKey(c: Candidate): string {
+  const tiles = c.move.kind === 'play' || c.move.kind === 'steal' ? c.move.placements : []
+  return `${c.move.kind}:${lettersOf(tiles.map((p) => p.tile))}`
+}
+
+/**
+ * Picks a move so the bot is not a perfect solver: candidates are de-duplicated by letters played,
+ * then with probability `mistakeChance` a random move from the weaker half is chosen; otherwise a
+ * score-weighted pick among the best `topCandidatePoolSize`.
+ */
+export function pickCandidate(candidates: readonly Candidate[], config: BotDifficultyConfig, rng: Rng): Candidate | null {
   if (candidates.length === 0) return null
-  const pool = [...candidates].sort((a, b) => b.value - a.value).slice(0, poolSize)
+  const best = new Map<string, Candidate>()
+  for (const c of candidates) {
+    const key = candidateKey(c)
+    const prev = best.get(key)
+    if (prev === undefined || c.value > prev.value) best.set(key, c)
+  }
+  const sorted = [...best.values()].sort((a, b) => b.value - a.value)
+
+  if (sorted.length > 1 && rng() < config.mistakeChance) {
+    const weaker = sorted.slice(Math.floor(sorted.length / 2))
+    return weaker[Math.floor(rng() * weaker.length)]
+  }
+
+  const pool = sorted.slice(0, config.topCandidatePoolSize)
   const total = pool.reduce((sum, c) => sum + Math.max(1, c.value), 0)
   let roll = rng() * total
   for (const candidate of pool) {
@@ -184,7 +207,7 @@ export function chooseBotMove(
   rng: Rng,
 ): Move {
   const candidates = [...findPlays(state, dict, config), ...findSteals(state, dict, config, rng)]
-  const picked = pickCandidate(candidates, config.topCandidatePoolSize, rng)
+  const picked = pickCandidate(candidates, config, rng)
   if (picked !== null) return picked.move
   return state.bag.length >= RACK_SIZE ? { kind: 'exchange' } : { kind: 'pass' }
 }
