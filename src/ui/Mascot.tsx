@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
-/** How the cat feels: changes its eyes, mouth and (for cheering) raises a paw. */
-export type MascotMood = 'happy' | 'cheer' | 'thinking' | 'sad' | 'wink'
+/** How the cat feels: changes its eyes, mouth and extras (a raised paw, sparkles, sweat, steam). */
+export type MascotMood = 'happy' | 'cheer' | 'thinking' | 'sad' | 'wink' | 'amazed' | 'scared' | 'angry'
 
 interface MascotProps {
   mood?: MascotMood
@@ -69,6 +69,48 @@ function OpenEye({ x, look = { dx: 0, dy: 0 } }: { x: number; look?: { dx: numbe
   )
 }
 
+/**
+ * A wide-open eye for the startled moods: amazed has a small round pupil and raised brows, scared has a
+ * pinpoint pupil and brows whose inner ends are high and tense.
+ */
+function WideEye({ x, scared }: { x: number; scared: boolean }) {
+  const flip = x < 60 ? 1 : -1
+  return (
+    <g>
+      <ellipse cx={x} cy={80} rx={9.8} ry={11.4} fill="#fff" stroke={INK} strokeWidth={2.2} />
+      {scared ? (
+        <ellipse cx={x + 1} cy={81} rx={1.7} ry={2.3} fill={INK} />
+      ) : (
+        <>
+          <ellipse cx={x} cy={80.5} rx={5.2} ry={6.2} fill={IRIS} />
+          <ellipse cx={x} cy={80.5} rx={2.8} ry={3.8} fill={INK} />
+          <circle cx={x + 2.4} cy={77.6} r={2} fill="#fff" />
+        </>
+      )}
+      {scared ? (
+        <path d={`M${x - 9 * flip} 68.5 L${x + 8 * flip} 61.5`} stroke={INK} strokeWidth={2.8} strokeLinecap="round" />
+      ) : (
+        <path d={`M${x - 9.5} 70 Q${x} 59.5 ${x + 9.5} 70`} fill="none" stroke={INK} strokeWidth={2.8} strokeLinecap="round" />
+      )}
+    </g>
+  )
+}
+
+/** A glaring eye: a lid slants down toward the nose over the white, with a heavy brow line on top. */
+function AngryEye({ x }: { x: number }) {
+  const flip = x < 60 ? 1 : -1 // +1 when the nose side is at +x
+  return (
+    <g>
+      <ellipse cx={x} cy={81} rx={8.6} ry={9.2} fill="#fff" stroke={INK} strokeWidth={2.2} />
+      <ellipse cx={x + flip * 1.5} cy={83.5} rx={5.2} ry={6} fill={IRIS} />
+      <ellipse cx={x + flip * 1.5} cy={83.5} rx={2.1} ry={5} fill={INK} />
+      <circle cx={x + flip * 3} cy={81.5} r={1.4} fill="#fff" />
+      <path d={`M${x - 10 * flip} 67 L${x + 10 * flip} 67 L${x + 10 * flip} 82 L${x - 10 * flip} 72 Z`} fill={FUR} />
+      <path d={`M${x - 11 * flip} 70 L${x + 10 * flip} 80.5`} stroke={INK} strokeWidth={3.6} strokeLinecap="round" />
+    </g>
+  )
+}
+
 /** A closed, smiling eye (an upturned arc) with a lash. */
 function HappyEye({ x }: { x: number }) {
   const outer = x < 60 ? -1 : 1
@@ -104,6 +146,21 @@ function Eyes({ mood }: { mood: MascotMood }): ReactNode {
         <>
           <HappyEye x={46} />
           <HappyEye x={74} />
+        </>
+      )
+    case 'amazed':
+    case 'scared':
+      return (
+        <>
+          <WideEye x={46} scared={mood === 'scared'} />
+          <WideEye x={74} scared={mood === 'scared'} />
+        </>
+      )
+    case 'angry':
+      return (
+        <>
+          <AngryEye x={46} />
+          <AngryEye x={74} />
         </>
       )
     case 'thinking':
@@ -152,6 +209,25 @@ function MuzzleDetails({ mood }: { mood: MascotMood }): ReactNode {
       break
     case 'sad':
       mouth = <path d="M60 97 V99.5 M51 107 Q60 98 69 107" fill="none" stroke={INK} strokeWidth={2.4} strokeLinecap="round" />
+      break
+    case 'amazed':
+      mouth = <ellipse cx={60} cy={104} rx={4.4} ry={5.6} fill="#8a1c2c" stroke={INK} strokeWidth={2.2} />
+      break
+    case 'scared':
+      mouth = (
+        <g strokeLinejoin="round">
+          <path d="M49 101 Q60 98 71 101 Q69 111 60 112 Q51 111 49 101 Z" fill="#8a1c2c" stroke={INK} strokeWidth={2.2} />
+          <path d="M51.5 100.6 l2.6 3.4 l2.6 -3.4 l2.6 3.4 l2.6 -3.4 l2.6 3.4 l2.6 -3.4 l2.6 3.4" fill="#fff" stroke={INK} strokeWidth={1} />
+        </g>
+      )
+      break
+    case 'angry':
+      mouth = (
+        <g strokeLinejoin="round" strokeLinecap="round">
+          <path d="M49 102 Q60 98 71 102 L70 108 Q60 112 50 108 Z" fill="#fff" stroke={INK} strokeWidth={2.2} />
+          <path d="M54 100.4 V109.6 M60 100 V111 M66 100.4 V109.6 M50.5 105.2 Q60 108.4 69.5 105.2" fill="none" stroke={INK} strokeWidth={1.2} />
+        </g>
+      )
       break
     case 'thinking':
       mouth = <path d="M60 97 V99.5 M54 103 H66" fill="none" stroke={INK} strokeWidth={2.4} strokeLinecap="round" />
@@ -316,7 +392,7 @@ export function Mascot({ mood = 'happy', size = 120, crop = 'full', className, t
       viewBox={viewBox}
       width={(size * w) / h}
       height={size}
-      className={className}
+      className={[className, `mascot--${mood}`].filter(Boolean).join(' ')}
       role={title ? 'img' : undefined}
       aria-label={title}
       aria-hidden={title ? undefined : true}
@@ -328,21 +404,53 @@ export function Mascot({ mood = 'happy', size = 120, crop = 'full', className, t
       <Suit />
       {mood === 'cheer' && <WavingPaw />}
 
-      <CheekTufts />
-      <ellipse cx={60} cy={84} rx={39} ry={32} fill={FUR} stroke={INK} strokeWidth={2.6} />
-      <FaceMarkings />
+      {/* The head is its own group so a thinking cat can stretch its neck and lean while the body stays put. */}
+      <g className="mascot__head">
+        <CheekTufts />
+        <ellipse cx={60} cy={84} rx={39} ry={32} fill={FUR} stroke={INK} strokeWidth={2.6} />
+        <FaceMarkings />
+        {/* An angry cat is flushed red under the hat. */}
+        {mood === 'angry' && <ellipse cx={60} cy={84} rx={38} ry={31} fill={RED} opacity={0.24} />}
 
-      <Hat />
-      <Ears />
+        <Hat />
+        <Ears />
 
-      <Eyes mood={mood} />
-      <MuzzleDetails mood={mood} />
+        <g className="mascot__eyes">
+          <Eyes mood={mood} />
+        </g>
+        <MuzzleDetails mood={mood} />
 
-      {mood === 'sad' && <path d="M39 89 Q35.5 97 39 102 Q42.5 97 39 89 Z" fill="#8fd3ff" stroke={INK} strokeWidth={1.3} />}
+        {mood === 'sad' && <path d="M39 89 Q35.5 97 39 102 Q42.5 97 39 89 Z" fill="#8fd3ff" stroke={INK} strokeWidth={1.3} />}
+      </g>
+      {mood === 'amazed' && (
+        <g fill={GOLD} stroke={INK} strokeWidth={1} strokeLinejoin="round" className="mascot__sparkles">
+          <path d="M13 50 L14.8 54.2 L19 56 L14.8 57.8 L13 62 L11.2 57.8 L7 56 L11.2 54.2 Z" />
+          <path d="M107 46 L109 50.5 L113.5 52.5 L109 54.5 L107 59 L105 54.5 L100.5 52.5 L105 50.5 Z" />
+          <path d="M100 30 L101.2 33 L104.2 34.2 L101.2 35.4 L100 38.4 L98.8 35.4 L95.8 34.2 L98.8 33 Z" />
+        </g>
+      )}
+      {mood === 'scared' && (
+        <g fill="#8fd3ff" stroke={INK} strokeWidth={1.3} className="mascot__sweat">
+          <path d="M92 64 Q87.5 72 92 78 Q96.5 72 92 64 Z" />
+          <path d="M28 70 Q24 77 28 82 Q32 77 28 70 Z" />
+        </g>
+      )}
+      {mood === 'angry' && (
+        <>
+          <g fill="#fff" stroke={INK} strokeWidth={1.2} className="mascot__steam">
+            <circle cx={23} cy={32} r={4} />
+            <circle cx={17} cy={23} r={3} />
+            <circle cx={97} cy={32} r={4} />
+            <circle cx={103} cy={23} r={3} />
+          </g>
+          <path d="M92 53 Q98 53 98 59 M104 53 Q98 53 98 59 M92 65 Q98 65 98 59 M104 65 Q98 65 98 59" fill="none" stroke={RED} strokeWidth={2.6} strokeLinecap="round" className="mascot__vein" />
+        </>
+      )}
       {mood === 'thinking' && (
-        <g fill="#fff" stroke={INK} strokeWidth={1.4}>
-          <circle cx={103} cy={70} r={2.6} />
-          <circle cx={110} cy={61} r={3.8} />
+        <g fill="#fff" stroke={INK} strokeWidth={1.4} className="mascot__thought">
+          <circle cx={101} cy={73} r={2.2} />
+          <circle cx={106} cy={65} r={3.2} />
+          <circle cx={111} cy={54} r={4.4} />
         </g>
       )}
     </svg>

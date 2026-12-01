@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { DIFFICULTIES, type BotDifficultyConfig, type Difficulty } from '../bot/config'
-import { chooseBotMove } from '../bot/search'
+import { decideBotMove, planBotTurn } from '../bot/search'
+import { thinkDuration } from '../bot/thinking'
 import type { Dictionary } from '../dictionary'
 import { loadDictionary } from '../dictionary/loader'
 import { LOCKED_REASON } from '../engine/constants'
@@ -38,6 +39,10 @@ interface GameStore {
   /** The last move played, so the UI can celebrate it. Changes identity on every move. */
   lastEvent: GameEvent | null
   botThinking: boolean
+  /** When the bot began thinking this turn (ms since epoch), for the on-screen meter; null otherwise. */
+  botThinkStart: number | null
+  /** How long the bot will think this turn if nobody hurries it. */
+  botThinkMs: number
   /** When the current game began (ms since epoch), for the on-screen clock. */
   startedAt: number
   /** When the game ended (ms since epoch), freezing the clock; null while it is still running. */
@@ -64,6 +69,8 @@ interface GameStore {
   /** Spends the player's turn locking this empty square, with the dragged lock or else the selected one. */
   placeLock: (row: number, col: number, value?: LockValue) => boolean
   runBotTurn: () => Promise<void>
+  /** Makes the bot decide right now with the few ideas it has had time for. */
+  hurryBot: () => void
 }
 
 const DIFFICULTY_KEY = 'oti-oti:difficulty'
@@ -114,6 +121,8 @@ function readSavedGame(): SavedGame | null {
 
 /** Bumped on every new game so a stale bot turn can't land in a fresh game. */
 let epoch = 0
+/** Ends the bot's current think early (the hurry button, or a game ending); null when it isn't thinking. */
+let wakeBot: (() => void) | null = null
 const newRng = (): Rng => mulberry32((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0)
 
 const idle = {
@@ -161,6 +170,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     botConfig: DIFFICULTIES[readDifficulty()],
     lastEvent: null,
     botThinking: false,
+    botThinkStart: null,
+    botThinkMs: 0,
     rejectCount: 0,
     startedAt: Date.now(),
     endedAt: null,
@@ -193,7 +204,8 @@ export const useGameStore = create<GameStore>((set, get) => {
       epoch++
       const game = createGame(newRng())
       const startedAt = Date.now()
-      set({ game, lastEvent: null, botThinking: false, startedAt, endedAt: null, ...idle })
+      wakeBot?.()
+      set({ game, lastEvent: null, botThinking: false, botThinkStart: null, startedAt, endedAt: null, ...idle })
       persistGame(game, get().difficulty, startedAt)
     },
 
@@ -202,7 +214,8 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (game === null || game.status === 'over') return
       epoch++ // a bot turn still in flight must not land after the game is over
       const over: GameState = { ...game, status: 'over' }
-      set({ game: over, botThinking: false, endedAt: Date.now(), ...idle })
+      wakeBot?.()
+      set({ game: over, botThinking: false, botThinkStart: null, endedAt: Date.now(), ...idle })
       persistGame(over, get().difficulty, get().startedAt)
     },
 
@@ -298,21 +311,41 @@ export const useGameStore = create<GameStore>((set, get) => {
       return send({ kind: 'lock', row, col, value: chosen })
     },
 
+    hurryBot: () => {
+      if (get().botThinking) wakeBot?.()
+    },
+
     runBotTurn: async () => {
       const { game, dict, botConfig, botThinking } = get()
       if (game === null || dict === null || botThinking) return
       if (game.status !== 'playing' || game.turn !== BOT) return
 
       const startedIn = epoch
-      set({ botThinking: true })
-      await new Promise((resolve) => setTimeout(resolve, botConfig.thinkingDelayMs))
+      const rng = newRng()
+      const started = Date.now()
+      set({ botThinking: true, botThinkStart: started, botThinkMs: botConfig.thinkingTimeMs })
+      // Let the "thinking" state paint before the (synchronous) search runs.
+      await new Promise((resolve) => setTimeout(resolve, 0))
       if (startedIn !== epoch) return
 
+      const plan = planBotTurn(game, dict, botConfig, rng)
+      const duration = thinkDuration(plan.candidates.length, botConfig, rng)
+      set({ botThinkMs: duration })
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, Math.max(0, duration - (Date.now() - started)))
+        wakeBot = () => {
+          clearTimeout(timer)
+          resolve()
+        }
+      })
+      wakeBot = null
+      if (startedIn !== epoch) return
+
+      const elapsed = Math.min(botConfig.thinkingTimeMs, Date.now() - started)
       const current = get().game ?? game
-      const rng = newRng()
-      const move = chooseBotMove(current, dict, botConfig, rng)
+      const move = decideBotMove(current, plan, botConfig, elapsed, rng)
       const result = applyMove(current, move, dict, rng)
-      set({ botThinking: false })
+      set({ botThinking: false, botThinkStart: null })
       if (result.ok) {
         set({ game: result.state, lastEvent: result.event })
         persistGame(result.state, get().difficulty, get().startedAt)

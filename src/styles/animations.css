@@ -39,6 +39,98 @@
   0% { transform: scale(1.25); filter: brightness(1.8); }
   100% { transform: scale(1); }
 }
+/* The thinking cat: its neck stretches up and the head leans left and right, with a little squash at the end. */
+@keyframes mascot-stretch {
+  0%, 100% { transform: translateY(0) rotate(0) scale(1, 1); }
+  18% { transform: translateY(-3px) rotate(-4deg) scale(0.99, 1.1); }
+  42% { transform: translateY(-5px) rotate(4deg) scale(0.98, 1.15); }
+  64% { transform: translateY(-3px) rotate(-3deg) scale(0.99, 1.08); }
+  84% { transform: translateY(1px) rotate(0) scale(1.03, 0.96); }
+}
+/* Its eyes dart around while it ponders. */
+@keyframes mascot-look {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-3px, -3px); }
+  45% { transform: translate(3px, -3px); }
+  70% { transform: translate(2px, 1px); }
+}
+/* The thought bubble grows one dot at a time. */
+@keyframes mascot-dot {
+  0%, 12% { opacity: 0; }
+  24%, 86% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.mascot--thinking .mascot__head {
+  transform-origin: 60px 112px;
+  animation: mascot-stretch 3.2s ease-in-out infinite;
+}
+.mascot--thinking .mascot__eyes {
+  animation: mascot-look 3.2s steps(8) infinite;
+}
+.mascot--thinking .mascot__thought circle {
+  animation: mascot-dot 3.2s steps(1, end) infinite;
+}
+.mascot--thinking .mascot__thought circle:nth-child(2) { animation-delay: 0.35s; }
+.mascot--thinking .mascot__thought circle:nth-child(3) { animation-delay: 0.7s; }
+/* Startled and angry faces: a one-shot pop for amazed, a shiver for scared, a seething shake for angry. */
+@keyframes mascot-pop {
+  0% { transform: scale(1, 1); }
+  30% { transform: translateY(-4px) scale(0.96, 1.14); }
+  60% { transform: translateY(0) scale(1.05, 0.96); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes mascot-shiver {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(-1.5px, 0) rotate(-1.5deg); }
+  50% { transform: translate(1.5px, 0.5px) rotate(1.5deg); }
+  75% { transform: translate(-1px, -0.5px) rotate(-1deg); }
+}
+@keyframes mascot-rage {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(-2px, 0) scale(1.02); }
+  50% { transform: translate(2px, -1px) scale(1.04); }
+  75% { transform: translate(-1px, 1px) scale(1.02); }
+}
+@keyframes mascot-steam {
+  0% { transform: translateY(0); opacity: 0.95; }
+  100% { transform: translateY(-9px); opacity: 0; }
+}
+@keyframes mascot-twinkle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.65); }
+}
+@keyframes mascot-sweat {
+  0% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(8px); opacity: 0; }
+}
+@keyframes mascot-throb {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.35); }
+}
+.mascot--amazed .mascot__head {
+  transform-origin: 60px 112px;
+  animation: mascot-pop 0.5s ease-out 1;
+}
+.mascot--scared .mascot__head {
+  transform-origin: 60px 112px;
+  animation: mascot-shiver 0.22s steps(2) infinite;
+}
+.mascot--angry .mascot__head {
+  transform-origin: 60px 112px;
+  animation: mascot-rage 0.3s steps(2) infinite;
+}
+.mascot--amazed .mascot__sparkles path,
+.mascot--angry .mascot__vein {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.mascot--amazed .mascot__sparkles path { animation: mascot-twinkle 0.7s steps(2) infinite; }
+.mascot--amazed .mascot__sparkles path:nth-child(2) { animation-delay: 0.2s; }
+.mascot--amazed .mascot__sparkles path:nth-child(3) { animation-delay: 0.4s; }
+.mascot--angry .mascot__vein { animation: mascot-throb 0.45s steps(3) infinite; }
+.mascot--angry .mascot__steam circle { animation: mascot-steam 0.9s steps(5) infinite; }
+.mascot--angry .mascot__steam circle:nth-child(even) { animation-delay: 0.3s; }
+.mascot--scared .mascot__sweat path { animation: mascot-sweat 1s steps(5) infinite; }
 @keyframes hot-blink {
   50% { outline-color: transparent; }
 }
@@ -60,6 +152,16 @@
   .cell--fired::after,
   .score-pop,
   .tile--hot,
+  .mascot--thinking .mascot__head,
+  .mascot--amazed .mascot__head,
+  .mascot--scared .mascot__head,
+  .mascot--angry .mascot__head,
+  .mascot--amazed .mascot__sparkles path,
+  .mascot--angry .mascot__vein,
+  .mascot--angry .mascot__steam circle,
+  .mascot--scared .mascot__sweat path,
+  .mascot--thinking .mascot__eyes,
+  .mascot--thinking .mascot__thought circle,
   .tile--jump,
   .tile--hop,
   .menu__levels,

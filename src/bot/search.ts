@@ -3,10 +3,11 @@ import { GRID_SIZE, RACK_SIZE, isPlayable, isStart, premiumAt } from '../engine/
 import { boardTileAt, isBoardEmpty, isLocked, stealableWords, wordCells } from '../engine/grid'
 import { sortKey } from '../engine/letters'
 import type { PlacedWord } from '../engine/placement'
-import type { Rng } from '../engine/rng'
+import { shuffle, type Rng } from '../engine/rng'
 import { checkMove } from '../engine/rules'
 import type { GameState, LockValue, Move, Placement, Tile } from '../engine/types'
 import type { BotDifficultyConfig } from './config'
+import { ideasKnown } from './thinking'
 
 export interface Candidate {
   readonly move: Move
@@ -247,25 +248,53 @@ export function findLock(state: GameState, config: BotDifficultyConfig, rng: Rng
   return { kind: 'lock', row: target.row, col: target.col, value }
 }
 
+/** Every move the bot could make this turn within its difficulty limits, in the random order it thinks of them. */
+export interface BotPlan {
+  readonly candidates: readonly Candidate[]
+}
+
 /**
- * Chooses the bot's move. A lock is only considered when the bot has locks left, its best play is
- * weak (below `lockPlayCeiling`) and a `lockUseChance` roll succeeds, so stronger difficulties lock
- * more often and more accurately without ever giving up a good play.
+ * Searches the position once, up front. The moves are shuffled because the bot "thinks of" them one by
+ * one: whatever it has time for is a random sample, so a hurried bot misses the best move by luck.
  */
+export function planBotTurn(state: GameState, dict: Dictionary, config: BotDifficultyConfig, rng: Rng): BotPlan {
+  const found = [...findPlays(state, dict, config), ...findSteals(state, dict, config, rng)]
+  return { candidates: shuffle(found, rng) }
+}
+
+/**
+ * Decides the bot's move from the ideas it had time for (`ideasKnown`), under the same difficulty
+ * limits as ever: a lock is only considered when the bot has locks left, its best known play is weak
+ * (below `lockPlayCeiling`) and a `lockUseChance` roll succeeds, and `pickCandidate` still applies
+ * mistakes and the top-pool weighting.
+ *
+ * @param elapsedMs How long the bot has been thinking; less time means fewer ideas.
+ */
+export function decideBotMove(
+  state: GameState,
+  plan: BotPlan,
+  config: BotDifficultyConfig,
+  elapsedMs: number,
+  rng: Rng,
+): Move {
+  const known = plan.candidates.slice(0, ideasKnown(plan.candidates.length, elapsedMs, config))
+  const bestValue = known.reduce((best, c) => Math.max(best, c.value), 0)
+  const me = state.players[state.turn]
+  if (me.locksLeft.length > 0 && bestValue < config.lockPlayCeiling && rng() < config.lockUseChance) {
+    const lock = findLock(state, config, rng)
+    if (lock !== null) return lock
+  }
+  const picked = pickCandidate(known, config, rng)
+  if (picked !== null) return picked.move
+  return state.bag.length >= RACK_SIZE ? { kind: 'exchange' } : { kind: 'pass' }
+}
+
+/** Chooses the bot's move as if it had its whole time limit (used by tests and bot-vs-bot play). */
 export function chooseBotMove(
   state: GameState,
   dict: Dictionary,
   config: BotDifficultyConfig,
   rng: Rng,
 ): Move {
-  const candidates = [...findPlays(state, dict, config), ...findSteals(state, dict, config, rng)]
-  const bestValue = candidates.reduce((best, c) => Math.max(best, c.value), 0)
-  const me = state.players[state.turn]
-  if (me.locksLeft.length > 0 && bestValue < config.lockPlayCeiling && rng() < config.lockUseChance) {
-    const lock = findLock(state, config, rng)
-    if (lock !== null) return lock
-  }
-  const picked = pickCandidate(candidates, config, rng)
-  if (picked !== null) return picked.move
-  return state.bag.length >= RACK_SIZE ? { kind: 'exchange' } : { kind: 'pass' }
+  return decideBotMove(state, planBotTurn(state, dict, config, rng), config, config.thinkingTimeMs, rng)
 }

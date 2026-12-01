@@ -17,7 +17,6 @@ import { cellKey } from '../../engine/grid'
 import type { GameState, LockValue, Tile } from '../../engine/types'
 import { BOT, HUMAN, useGameStore } from '../../store/gameStore'
 import { CreditsDialog } from '../../ui/CreditsDialog'
-import type { MascotMood } from '../../ui/Mascot'
 import { LockIcon } from '../../ui/LockIcon'
 import { TileView } from '../../ui/Tile'
 import { Board } from './Board'
@@ -29,6 +28,7 @@ import { PlayerPanel } from './hud/PlayerPanel'
 import { TopBar } from './hud/TopBar'
 import { Rack } from './Rack'
 import { useBoardDerived } from './useBoardDerived'
+import { useBotMood } from './useBotMood'
 import { useGameEffects } from './useGameEffects'
 import './game.css'
 
@@ -119,14 +119,8 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
     else if (store.clickCell(row, col)) play('snap')
   }
 
-  // The cat is the bot's face: it reacts to what just happened.
-  const botMood: MascotMood = store.botThinking
-    ? 'thinking'
-    : lastEvent?.kind === 'steal' && lastEvent.player === BOT
-      ? 'cheer'
-      : lastEvent?.kind === 'steal' && lastEvent.player === HUMAN
-        ? 'sad'
-        : 'happy'
+  // The cat is the bot's face: it reacts to what just happened, then settles back down.
+  const botMood = useBotMood(lastEvent, store.botThinking)
 
   return (
     <DndContext
@@ -202,6 +196,9 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
             active={!myTurn && game.status === 'playing'}
             mood={botMood}
             thinking={store.botThinking}
+            thinkStart={store.botThinkStart}
+            thinkMs={store.botThinkMs}
+            onHurry={store.hurryBot}
             rackCount={bot.rack.length}
             locksLeft={bot.locksLeft}
           />

@@ -52,6 +52,9 @@ oti-oti/
 │   ├── styles/               # index.css (Tailwind + theme tokens) + shared base.css, tiles.css, animations.css
 │   └── data/
 │       └── dictionary.json   # Layer 1 output: Generated offline by Python script
+├── tests/                    # Vitest suite, mirrors src/ by layer (see "Tests"); never put tests inside src/
+│   ├── helpers.ts            #   shared fixtures: tiny dictionary, fixed layout, board/state builders
+│   ├── engine/  bot/  store/  screens/   # one folder per src layer, one *.test.ts per topic
 ├── scripts/
 │   └── build_dictionary.py   # Layer 1 offline pipeline: Hspell + corpus frequency -> 3-tier JSON
 └── CLAUDE.md
@@ -96,7 +99,7 @@ An unconstrained solver will instantly find optimal words and steal every oppone
 * **Tier Restriction (`maxDictionaryTier`):** Lower and medium difficulties restrict the bot primarily to Tier 1 (and limited Tier 2), preventing sudden obscure Tier 3 plays.
 * **Bounded Search & Probabilistic Selection (`topCandidatePoolSize`):** Cap candidate evaluation and choose via weighted randomness rather than always picking the highest-scoring move (`argmax`).
 * **Selective Word-Steal Awareness (`stealDetectionChance`, `maxAnagramComplexity`):** Stealing and anagramming opponent words is cognitively demanding for humans. Give the bot a configurable probability of spotting steal opportunities and cap anagram/added-letter complexity on lower difficulties.
-* **Human Pacing (`thinkingDelayMs`):** Add a realistic short delay before placing tiles (and optional staggered tile placement) so turns feel natural rather than instantaneous.
+* **Real Thinking Time (`thinkingTimeMs`, `thoughtCoverage`):** The bot has a real-time limit per turn (6s easy, 8s medium, 10s hard). It only knows the moves it had time to think of: ideas arrive in random order, quickly at first, and `thoughtCoverage` caps the share of all moves it can ever spot. All other limits above still apply on top. The player can press "תחליט מהר!" to make it decide immediately with the few ideas it has, so it plays worse. The decision logic lives in `bot/search.ts` (`planBotTurn`, `decideBotMove`) and `bot/thinking.ts`; the timer and the hurry action live in the store.
 
 ---
 
@@ -165,6 +168,15 @@ if __name__ == "__main__":
 ```
 
 ---
+
+## Tests
+
+* **Location:** every test lives under the top-level `tests/` folder, in a subfolder that mirrors the `src/` layer it covers (`tests/engine/`, `tests/bot/`, `tests/store/`, `tests/screens/<screen>/`). Never add `*.test.ts` files inside `src/`, so the shipped source stays free of test code and each layer's tests are easy to find.
+* **One file per topic,** named for what it checks (`locks.test.ts`, `stealing.test.ts`), not one big file per layer. Split a file once it grows past a few hundred lines.
+* **Shared fixtures** (the tiny test dictionary, the fixed board layout, `put`, `stateWith`, `tile(s)`, `at`) live in `tests/helpers.ts`; import them with `from '../helpers'` (adjust depth) and don't redefine them per file.
+* **Imports from the app** use the `@/` alias for `src/` (for example `import { applyMove } from '@/engine/rules'`), configured in `vite.config.ts` and `tsconfig.app.json`.
+* **What to test:** the pure layers (`engine/`, `bot/`, `dictionary/`, pure helpers like `screens/game/botMood.ts`) with plain unit tests. Keep seeded randomness (`mulberry32`) so results are reproducible. UI components are verified by running the app, not unit-tested.
+* **Commands:** `npm test` runs the suite once, `npm run test:watch` watches. The suite must pass together with `npm run lint` and `npm run build` before a change is done.
 
 ## Coding & Engineering Standards
 
