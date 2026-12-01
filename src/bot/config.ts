@@ -16,6 +16,12 @@ export interface BotDifficultyConfig {
   readonly maxTilesPerPlay: number
   /** Pause before the bot acts, so the turn feels natural. */
   readonly thinkingDelayMs: number
+  /** Chance, once per turn, that the bot even considers spending the turn on a lock. */
+  readonly lockUseChance: number
+  /** How well it aims a lock: 0 picks a random free tile, 1 always picks the best-scored target. */
+  readonly lockTargetSkill: number
+  /** The bot only locks when its best play scores below this, so it never trades a good move for a lock. */
+  readonly lockPlayCeiling: number
 }
 
 export type Difficulty = 'easy' | 'medium' | 'hard'
@@ -29,6 +35,9 @@ export const DIFFICULTIES: Readonly<Record<Difficulty, BotDifficultyConfig>> = {
     mistakeChance: 0.35,
     maxTilesPerPlay: 3,
     thinkingDelayMs: 1700,
+    lockUseChance: 0.03,
+    lockTargetSkill: 0,
+    lockPlayCeiling: 6,
   },
   medium: {
     maxDictionaryTier: 2,
@@ -38,6 +47,9 @@ export const DIFFICULTIES: Readonly<Record<Difficulty, BotDifficultyConfig>> = {
     mistakeChance: 0.1,
     maxTilesPerPlay: 5,
     thinkingDelayMs: 1400,
+    lockUseChance: 0.15,
+    lockTargetSkill: 0.5,
+    lockPlayCeiling: 10,
   },
   hard: {
     maxDictionaryTier: 3,
@@ -47,6 +59,9 @@ export const DIFFICULTIES: Readonly<Record<Difficulty, BotDifficultyConfig>> = {
     mistakeChance: 0,
     maxTilesPerPlay: 7,
     thinkingDelayMs: 1000,
+    lockUseChance: 0.3,
+    lockTargetSkill: 1,
+    lockPlayCeiling: 15,
   },
 }
 

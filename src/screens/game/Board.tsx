@@ -2,8 +2,9 @@ import { useDroppable } from '@dnd-kit/core'
 import { useMemo, useState } from 'react'
 import { GRID_SIZE, isPedestal, isPlayable, premiumAt } from '../../engine/constants'
 import { cellKey, wordCells } from '../../engine/grid'
-import type { Board as BoardModel, BoardLayout, BoardTile, Placement, WordRef } from '../../engine/types'
+import type { Board as BoardModel, BoardLayout, BoardTile, Lock, Placement, WordRef } from '../../engine/types'
 import { PREMIUM_TIPS } from '../../ui/premiums'
+import { LockIcon } from '../../ui/LockIcon'
 import { PixelIcon } from '../../ui/PixelIcon'
 import { DraggableTile, TileView } from '../../ui/Tile'
 
@@ -20,6 +21,8 @@ interface BoardProps {
   firedCells: ReadonlySet<string>
   lastPlaced: ReadonlySet<string>
   interactive: boolean
+  /** cellKey -> the lock on that tile, for every active lock. */
+  locks: ReadonlyMap<string, Lock>
   onCellClick: (row: number, col: number) => void
   onPendingClick: (tileId: number) => void
   onSteal: (word: WordRef) => void
@@ -38,6 +41,7 @@ interface CellProps {
   fired: boolean
   last: boolean
   interactive: boolean
+  lock: Lock | undefined
   onCellClick: BoardProps['onCellClick']
   onPendingClick: BoardProps['onPendingClick']
   onSteal: BoardProps['onSteal']
@@ -49,14 +53,14 @@ interface CellProps {
  * or a tile resting there before the move is submitted.
  */
 function BoardCell(props: CellProps) {
-  const { layout, row, col, boardTile, pending, final, steal, hot } = props
+  const { layout, row, col, boardTile, pending, final, steal, hot, lock } = props
   const premium = premiumAt(layout, row, col)
   const occupied = boardTile !== null
-  const { setNodeRef, isOver } = useDroppable({ id: `cell-${row}-${col}`, data: { row, col }, disabled: occupied })
+  const { setNodeRef, isOver } = useDroppable({ id: `cell-${row}-${col}`, data: { row, col }, disabled: occupied || lock !== undefined })
 
   // The tooltip names the bonus while its icon is still showing; it opens below near the top edge and
   // hugs the side near the left/right edges so it never gets clipped.
-  const tip = !occupied && !pending && premium ? PREMIUM_TIPS[premium] : undefined
+  const tip = !occupied && !pending && !lock && premium ? PREMIUM_TIPS[premium] : undefined
   const tipY = row <= 2 ? 'below' : 'above'
   const tipX = col <= 2 ? 'start' : col >= GRID_SIZE - 3 ? 'end' : 'mid'
 
@@ -75,7 +79,7 @@ function BoardCell(props: CellProps) {
       ref={setNodeRef}
       className={classes}
       style={{ gridRow: row + 1, gridColumn: col + 1 }}
-      onClick={!occupied && !pending ? () => props.onCellClick(row, col) : undefined}
+      onClick={!occupied && !pending && !lock ? () => props.onCellClick(row, col) : undefined}
       data-cell={`${row},${col}`}
       data-tip={tip}
       data-tip-y={tip ? tipY : undefined}
@@ -104,6 +108,8 @@ function BoardCell(props: CellProps) {
           disabled={!props.interactive}
           onClick={() => props.onPendingClick(pending.tile.id)}
         />
+      ) : lock ? (
+        <LockIcon value={lock.turnsLeft} className="cell__lock" />
       ) : premium ? (
         <PixelIcon kind={premium} className="cell__icon" />
       ) : null}
@@ -144,6 +150,7 @@ export function Board(props: BoardProps) {
             fired={props.firedCells.has(key)}
             last={props.lastPlaced.has(key)}
             interactive={props.interactive}
+            lock={props.locks.get(key)}
             onCellClick={props.onCellClick}
             onPendingClick={props.onPendingClick}
             onSteal={props.onSteal}

@@ -35,6 +35,9 @@ export function InfoDialog({ log, onCredits, onHowTo, onClose }: InfoDialogProps
       <p className="mt-3 text-sm text-white/70">
         גניבה: לחץ על מילה מחתולי שמהבהבת באדום. אותיותיה יעלו אליך. הוסף אות מהמחסן, סדר מחדש ושים בכל מקום חוקי.
       </p>
+      <p className="mt-2 text-sm text-white/70">
+        מנעול: גרור מנעול מהמחסן למשבצת ריקה. זה עולה תור, ואי אפשר להניח אות על המשבצת הנעולה עד שהספירה נגמרת.
+      </p>
       <button className="btn btn--grey mt-3" onClick={onHowTo}>
         איך משחקים? (הסבר מלא עם דוגמאות)
       </button>

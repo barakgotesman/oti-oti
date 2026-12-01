@@ -19,6 +19,7 @@
 * **Separate Horizontal Rows, No Vertical Intersections:** Players build words on separate row lanes without interlocking vertical crossword words.
 * **Board Filling, Bonus Tiles & Pot ("קופה"):** Players fill rows/slots, activate bonus multipliers/cells, grow score totals/pot ("קופה"), and draw tiles while managing their rack ("מחסן").
 * **Word Stealing ("גניבת מילה"):** A signature mechanic where a player takes an existing word played on the board, adds letters from their rack, and rearranges/anagrams the letters into a longer valid Hebrew word.
+* **Locks ("מנעולים"):** Each player starts with three locks (`LOCK_VALUES` = 3, 3, 5). Locks are drawn as SVG padlocks with their number, and are dragged from the hand onto any **empty** board square (bonus pedestals included, but not before the first word is down). Placing one costs the whole turn (no word, score or draw). While a square is locked no letter can land on it, which blocks extending, completing or stealing a word through it. A lock of value N holds for the next N turns of either player. The bot uses locks too, scaled by `lockUseChance`, `lockTargetSkill` and `lockPlayCeiling` in `BotDifficultyConfig`.
 
 ### Design Direction, Retro 90s DOS Joy & Tactile Atmosphere
 * **Nostalgic 90s DOS Joy (Warm, Playful, Tactile):** Evoke the pure fun, charm, and excitement of classic 90s Israeli PC/DOS games like *"Bonus"*—warm, colorful, and inviting rather than sterile, corporate, or overly minimalist.

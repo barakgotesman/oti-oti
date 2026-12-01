@@ -48,6 +48,7 @@ export function useGameEffects(): { shaking: boolean } {
     lastSeen.current = lastEvent
     if (lastEvent.kind === 'steal') play('steal')
     else if (lastEvent.kind === 'play') play('play')
+    else if (lastEvent.kind === 'lock') play('lock')
     if (lastEvent.potWon > 0) setTimeout(() => play('pot'), 250)
     else if (lastEvent.premiumCells.length > 0) setTimeout(() => play('chime'), 150)
   }, [lastEvent, play])

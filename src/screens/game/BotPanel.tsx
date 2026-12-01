@@ -1,3 +1,5 @@
+import type { LockValue } from '../../engine/types'
+import { LockIcon } from '../../ui/LockIcon'
 import { Mascot, type MascotMood } from '../../ui/Mascot'
 import { PlayerPanel } from './hud/PlayerPanel'
 
@@ -10,12 +12,14 @@ interface BotPanelProps {
   rackCount: number
   /** Tiles left in the bag. */
   bagCount: number
+  /** The locks the bot has not used yet, drawn as padlocks under its rack. */
+  locksLeft: readonly LockValue[]
 }
 
 /**
  * The bot's side panel: the cat (reacting to the game), its face-down rack and the bag count.
  */
-export function BotPanel({ score, active, mood, thinking, rackCount, bagCount }: BotPanelProps) {
+export function BotPanel({ score, active, mood, thinking, rackCount, bagCount, locksLeft }: BotPanelProps) {
   return (
     <PlayerPanel title="שחקן ב׳ · חתולי" score={score} active={active}>
       <Mascot crop="head" size={70} mood={mood} title="חתול הליצן, היריב שלך" />
@@ -28,6 +32,11 @@ export function BotPanel({ score, active, mood, thinking, rackCount, bagCount }:
       <div className="pp__stat">
         <span>בשקית</span>
         <strong>{bagCount}</strong>
+      </div>
+      <div className="pp__locks" aria-label={`${locksLeft.length} מנעולים אצל חתולי`}>
+        {locksLeft.map((value, i) => (
+          <LockIcon key={`${value}-${i}`} value={value} />
+        ))}
       </div>
     </PlayerPanel>
   )

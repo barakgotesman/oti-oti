@@ -1,11 +1,11 @@
 import type { Dictionary } from '../dictionary'
-import { GRID_SIZE, RACK_SIZE, isPlayable, isStart } from '../engine/constants'
-import { boardTileAt, isBoardEmpty, stealableWords, wordCells } from '../engine/grid'
+import { GRID_SIZE, RACK_SIZE, isPlayable, isStart, premiumAt } from '../engine/constants'
+import { boardTileAt, isBoardEmpty, isLocked, stealableWords, wordCells } from '../engine/grid'
 import { sortKey } from '../engine/letters'
 import type { PlacedWord } from '../engine/placement'
 import type { Rng } from '../engine/rng'
 import { checkMove } from '../engine/rules'
-import type { GameState, Move, Placement, Tile } from '../engine/types'
+import type { GameState, LockValue, Move, Placement, Tile } from '../engine/types'
 import type { BotDifficultyConfig } from './config'
 
 export interface Candidate {
@@ -200,6 +200,58 @@ export function pickCandidate(candidates: readonly Candidate[], config: BotDiffi
   return pool[pool.length - 1]
 }
 
+/** A square whose lock scores at least this much gets the bot's strongest lock. */
+const BIG_LOCK_TARGET = 10
+
+/**
+ * How much blocking an empty square is worth to the bot: squares touching tiles are where words can
+ * grow, so each neighbouring tile counts, and a premium square (especially the pot gem) is worth far
+ * more than a plain one.
+ */
+function lockTargetScore(state: GameState, row: number, col: number): number {
+  let score = 0
+  for (const [dr, dc] of [[0, 1], [0, -1], [1, 0], [-1, 0]] as const) {
+    const neighbour = boardTileAt(state.board, row + dr, col + dc)
+    if (neighbour !== null) score += 1 + neighbour.tile.points
+  }
+  const premium = premiumAt(state.layout, row, col)
+  if (premium !== null) score += premium === 'GEM' ? 12 : premium === 'TW' || premium === 'DW' ? 8 : 4
+  return score
+}
+
+/**
+ * Picks a square for the bot to lock, or `null` when it has no locks left or nothing worth locking.
+ * Only empty squares next to a tile qualify (a lock anywhere else blocks nothing). With probability
+ * `lockTargetSkill` it takes the best-scored square, otherwise a random candidate, and it saves its
+ * 5-lock for a high-value square.
+ */
+export function findLock(state: GameState, config: BotDifficultyConfig, rng: Rng): Move | null {
+  const me = state.players[state.turn]
+  if (me.locksLeft.length === 0) return null
+  const candidates: { row: number; col: number; score: number }[] = []
+  for (let row = 0; row < GRID_SIZE; row++) {
+    for (let col = 0; col < GRID_SIZE; col++) {
+      if (!isPlayable(state.layout, row, col) || state.board[row][col] !== null) continue
+      if (isLocked(state.locks, row, col)) continue
+      const score = lockTargetScore(state, row, col)
+      if (score > 0) candidates.push({ row, col, score })
+    }
+  }
+  if (candidates.length === 0) return null
+  const target =
+    rng() < config.lockTargetSkill
+      ? candidates.reduce((best, t) => (t.score > best.score ? t : best))
+      : candidates[Math.floor(rng() * candidates.length)]
+  const big = me.locksLeft.includes(5) && target.score >= BIG_LOCK_TARGET
+  const value: LockValue = big ? 5 : me.locksLeft.includes(3) ? 3 : 5
+  return { kind: 'lock', row: target.row, col: target.col, value }
+}
+
+/**
+ * Chooses the bot's move. A lock is only considered when the bot has locks left, its best play is
+ * weak (below `lockPlayCeiling`) and a `lockUseChance` roll succeeds, so stronger difficulties lock
+ * more often and more accurately without ever giving up a good play.
+ */
 export function chooseBotMove(
   state: GameState,
   dict: Dictionary,
@@ -207,6 +259,12 @@ export function chooseBotMove(
   rng: Rng,
 ): Move {
   const candidates = [...findPlays(state, dict, config), ...findSteals(state, dict, config, rng)]
+  const bestValue = candidates.reduce((best, c) => Math.max(best, c.value), 0)
+  const me = state.players[state.turn]
+  if (me.locksLeft.length > 0 && bestValue < config.lockPlayCeiling && rng() < config.lockUseChance) {
+    const lock = findLock(state, config, rng)
+    if (lock !== null) return lock
+  }
   const picked = pickCandidate(candidates, config, rng)
   if (picked !== null) return picked.move
   return state.bag.length >= RACK_SIZE ? { kind: 'exchange' } : { kind: 'pass' }

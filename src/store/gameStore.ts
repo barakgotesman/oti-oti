@@ -3,10 +3,11 @@ import { DIFFICULTIES, type BotDifficultyConfig, type Difficulty } from '../bot/
 import { chooseBotMove } from '../bot/search'
 import type { Dictionary } from '../dictionary'
 import { loadDictionary } from '../dictionary/loader'
-import { clearCells, inBounds, wordCells } from '../engine/grid'
+import { LOCKED_REASON } from '../engine/constants'
+import { clearCells, inBounds, isLocked, wordCells } from '../engine/grid'
 import { mulberry32, type Rng } from '../engine/rng'
 import { applyMove, createGame } from '../engine/rules'
-import type { Board, GameEvent, GameState, Move, Placement, Tile, WordRef } from '../engine/types'
+import type { Board, GameEvent, GameState, LockValue, Move, Placement, Tile, WordRef } from '../engine/types'
 import { deserializeGame, serializeGame, type SavedGame } from './persistence'
 
 export const HUMAN = 0
@@ -29,6 +30,8 @@ interface GameStore {
   lift: Lift | null
   /** Tile picked by click, waiting for a square to be clicked (the click alternative to dragging). */
   selectedTileId: number | null
+  /** The lock picked by click, waiting for a square (null when none is selected). */
+  lockValue: LockValue | null
   message: string | null
   /** Bumps on every illegal submit, so the UI can replay the "no" feedback. */
   rejectCount: number
@@ -56,6 +59,10 @@ interface GameStore {
   submit: () => void
   exchange: () => void
   pass: () => void
+  /** Picks a lock from the hand (click again to put it back); the next empty square clicked gets it. */
+  selectLock: (value: LockValue) => void
+  /** Spends the player's turn locking this empty square, with the dragged lock or else the selected one. */
+  placeLock: (row: number, col: number, value?: LockValue) => boolean
   runBotTurn: () => Promise<void>
 }
 
@@ -109,7 +116,13 @@ function readSavedGame(): SavedGame | null {
 let epoch = 0
 const newRng = (): Rng => mulberry32((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0)
 
-const idle = { pending: [] as readonly Placement[], lift: null as Lift | null, selectedTileId: null, message: null }
+const idle = {
+  pending: [] as readonly Placement[],
+  lift: null as Lift | null,
+  selectedTileId: null,
+  message: null,
+  lockValue: null as LockValue | null,
+}
 
 /** The board as the player sees it while a stolen word is lifted off. */
 export function visibleBoard(game: GameState, lift: Lift | null): Board {
@@ -213,6 +226,10 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (game === null || !isMyTurn() || !inBounds(row, col)) return false
       const tile = handTiles(game, lift).find((t) => t.id === tileId)
       if (tile === undefined) return false
+      if (isLocked(game.locks, row, col)) {
+        set({ message: LOCKED_REASON })
+        return false
+      }
       const occupied =
         visibleBoard(game, lift)[row][col] !== null ||
         pending.some((p) => p.row === row && p.col === col && p.tile.id !== tileId)
@@ -261,6 +278,24 @@ export const useGameStore = create<GameStore>((set, get) => {
         set({ ...idle })
         send({ kind: 'pass' })
       }
+    },
+
+    selectLock: (value) => {
+      const { game, pending, lift, lockValue } = get()
+      if (lockValue === value) {
+        set({ lockValue: null })
+        return
+      }
+      if (game === null || !isMyTurn() || pending.length > 0 || lift !== null) return
+      if (!game.players[HUMAN].locksLeft.includes(value)) return
+      set({ lockValue: value, selectedTileId: null, message: null })
+    },
+
+    placeLock: (row, col, value) => {
+      const { game, pending, lift, lockValue } = get()
+      const chosen = value ?? lockValue
+      if (chosen === null || game === null || !isMyTurn() || pending.length > 0 || lift !== null) return false
+      return send({ kind: 'lock', row, col, value: chosen })
     },
 
     runBotTurn: async () => {

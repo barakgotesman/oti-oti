@@ -1,8 +1,12 @@
 import type { Difficulty } from '../bot/config'
+import { LOCK_VALUES } from '../engine/constants'
 import type { GameState, Premium } from '../engine/types'
 
-/** Bump when the saved shape changes; older saves are then ignored instead of crashing the game. */
-const SAVE_VERSION = 1
+/**
+ * Bump when the saved shape changes; unknown versions are ignored instead of crashing the game.
+ * Version 1 (before locks) is still read, with locks filled in.
+ */
+const SAVE_VERSION = 2
 
 /** Everything needed to put a game in progress back on screen after a refresh. */
 export interface SavedGame {
@@ -53,7 +57,7 @@ export function deserializeGame(json: string): SavedGame | null {
   }
   if (typeof data !== 'object' || data === null) return null
   const payload = data as Partial<SavePayload>
-  if (payload.v !== SAVE_VERSION) return null
+  if (payload.v !== SAVE_VERSION && payload.v !== 1) return null
   if (typeof payload.difficulty !== 'string' || !DIFFICULTIES_SET.has(payload.difficulty)) return null
   if (typeof payload.startedAt !== 'number') return null
 
@@ -64,9 +68,16 @@ export function deserializeGame(json: string): SavedGame | null {
   if (game.status !== 'playing' && game.status !== 'over') return null
   if (typeof game.pot !== 'number' || typeof game.turn !== 'number' || typeof game.turnNumber !== 'number') return null
 
+  // Version 1 saves predate locks: give everyone a full set and start with none on the board.
+  const players = game.players.map((p) => ({ ...p, locksLeft: p.locksLeft ?? [...LOCK_VALUES] }))
   return {
     difficulty: payload.difficulty,
     startedAt: payload.startedAt,
-    game: { ...game, layout: { bonuses: new Map(game.layout) } } as GameState,
+    game: {
+      ...game,
+      players,
+      locks: game.locks ?? [],
+      layout: { bonuses: new Map(game.layout) },
+    } as unknown as GameState,
   }
 }

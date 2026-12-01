@@ -1,7 +1,8 @@
 import { useDroppable } from '@dnd-kit/core'
 import type { Preview } from '../../engine/preview'
-import type { Tile } from '../../engine/types'
+import type { LockValue, Tile } from '../../engine/types'
 import { DraggableTile } from '../../ui/Tile'
+import { DraggableLock } from './DraggableLock'
 
 interface RackProps {
   tiles: readonly Tile[]
@@ -13,10 +14,15 @@ interface RackProps {
   myTurn: boolean
   hasPending: boolean
   shaking: boolean
+  /** The locks the player has not used yet. */
+  locksLeft: readonly LockValue[]
+  /** The value of the lock being aimed right now, or null when not in lock mode. */
+  lockValue: LockValue | null
   onSelect: (tileId: number) => void
   onSubmit: () => void
   onRecall: () => void
   onPass: () => void
+  onSelectLock: (value: LockValue) => void
 }
 
 /**
@@ -29,6 +35,9 @@ export function Rack(props: RackProps) {
   const { setNodeRef, isOver } = useDroppable({ id: 'tray' })
 
   const status = (() => {
+    if (props.lockValue !== null) {
+      return { text: `לחץ על משבצת ריקה כדי לנעול אותה ל־${props.lockValue} תורות. זה יעלה לך את התור`, tone: 'text-white/90' }
+    }
     if (!myTurn) return { text: 'התור של חתולי…', tone: 'text-white/70' }
     if (preview.status === 'invalid') return { text: preview.reason, tone: 'text-bad' }
     if (preview.status === 'valid') {
@@ -66,6 +75,18 @@ export function Rack(props: RackProps) {
       <button className="btn btn--go rack__done" disabled={!myTurn || preview.status !== 'valid'} onClick={props.onSubmit}>
         {stealing ? 'גנוב וסיים תור' : 'סיים תור'}
       </button>
+      <div className="rack__locks" aria-label="המנעולים שלך">
+        {props.locksLeft.map((value, i) => (
+          <DraggableLock
+            key={`${value}-${i}`}
+            index={i}
+            value={value}
+            disabled={!myTurn || props.hasPending || stealing}
+            selected={props.lockValue === value}
+            onClick={() => props.onSelectLock(value)}
+          />
+        ))}
+      </div>
       <div className="rack__aux">
         <button className="btn btn--ui" disabled={!myTurn || !(props.hasPending || stealing)} onClick={props.onRecall}>
           החזר הכל

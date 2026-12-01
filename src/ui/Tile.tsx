@@ -2,6 +2,7 @@ import { useDraggable } from '@dnd-kit/core'
 import type { HTMLAttributes, Ref } from 'react'
 import { displayLetter } from '../engine/letters'
 import type { Tile as TileModel } from '../engine/types'
+import { PixelIcon } from './PixelIcon'
 
 export type TileTone = 'rack' | 'lifted' | 'silver' | 'bot'
 
@@ -18,14 +19,35 @@ interface TileViewProps extends HTMLAttributes<HTMLDivElement> {
   final?: boolean
   tone?: TileTone
   innerRef?: Ref<HTMLDivElement>
+  /** Turns the tile's lock still holds; the tile shows a padlock and the count while this is set. */
+  lockTurns?: number
 }
 
 /** A tile with no behaviour of its own: used on the board, in the drag overlay and in the logo. */
-export function TileView({ tile, final = false, tone = 'rack', innerRef, className = '', ...rest }: TileViewProps) {
+export function TileView({
+  tile,
+  final = false,
+  tone = 'rack',
+  innerRef,
+  lockTurns,
+  className = '',
+  ...rest
+}: TileViewProps) {
+  const locked = lockTurns !== undefined
   return (
-    <div ref={innerRef} className={`tile ${TONE_CLASS[tone]} ${className}`} {...rest}>
+    <div
+      ref={innerRef}
+      className={`tile ${TONE_CLASS[tone]} ${locked ? 'tile--locked' : ''} ${className}`}
+      {...rest}
+    >
       {displayLetter(tile.letter, final)}
       <span className="tile__points">{tile.points}</span>
+      {locked && (
+        <span className="tile__lock" title={`נעולה עוד ${lockTurns} תורות`}>
+          <PixelIcon kind="LOCK" className="tile__lock-icon" />
+          <b>{lockTurns}</b>
+        </span>
+      )}
     </div>
   )
 }

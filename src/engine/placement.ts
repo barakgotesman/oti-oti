@@ -1,7 +1,7 @@
-import { GRID_SIZE, MIN_WORD_LENGTH, isPlayable, isStart, premiumAt } from './constants'
-import { inBounds, isBoardEmpty } from './grid'
+import { GRID_SIZE, LOCKED_REASON, MIN_WORD_LENGTH, isPlayable, isStart, premiumAt } from './constants'
+import { inBounds, isBoardEmpty, isLocked } from './grid'
 import { normalize, toDisplayWord } from './letters'
-import type { Board, BoardLayout, Cell, Direction, Placement, Tile, WordLookup } from './types'
+import type { Board, BoardLayout, Cell, Direction, Lock, Placement, Tile, WordLookup } from './types'
 
 export interface WordCell extends Cell {
   readonly tile: Tile
@@ -35,12 +35,15 @@ const fail = (reason: string): ResolveResult => ({ ok: false, reason })
  * Crossword rules: tiles go in one row or column without gaps, form the main word plus every
  * cross-word they touch, connect to the board (or cover the star on an empty board), and every
  * word must be in the dictionary. Pure: nothing is placed, the result describes the move.
+ *
+ * @param locks Active locks: no tile of the move may land on a locked square.
  */
 export function resolvePlacement(
   board: Board,
   layout: BoardLayout,
   placements: readonly Placement[],
   dict: WordLookup,
+  locks: readonly Lock[] = [],
 ): ResolveResult {
   if (placements.length === 0) return fail('הנח אותיות על הלוח')
 
@@ -48,6 +51,7 @@ export function resolvePlacement(
   for (const p of placements) {
     if (!inBounds(p.row, p.col) || !isPlayable(layout, p.row, p.col)) return fail('התא מחוץ ללוח')
     if (board[p.row][p.col] !== null) return fail('התא כבר תפוס')
+    if (isLocked(locks, p.row, p.col)) return fail(LOCKED_REASON)
     const key = p.row * GRID_SIZE + p.col
     if (placed.has(key)) return fail('שתי אותיות באותו תא')
     placed.set(key, p)

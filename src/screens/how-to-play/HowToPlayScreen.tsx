@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import {
   FULL_RACK_BONUS,
+  LOCK_VALUES,
   MAX_CONSECUTIVE_PASSES,
   POT_ANTE,
   RACK_SIZE,
@@ -16,6 +17,7 @@ import { buildHowToExamples, liftedBoard } from './howToExamples'
 import { MiniBoard } from './MiniBoard'
 import { PREMIUM_TIPS } from '../../ui/premiums'
 import { PixelIcon } from '../../ui/PixelIcon'
+import { LockIcon } from '../../ui/LockIcon'
 import { TileView } from '../../ui/Tile'
 import { useEscape } from '../../ui/useEscape'
 import './how-to-play.css'
@@ -32,6 +34,7 @@ const SECTION_TITLES: readonly string[] = [
   'משבצות בונוס',
   'הקופה והיהלום',
   'גניבת מילה',
+  'מנעולים',
   'בונוס, דילוג וסוף המשחק',
 ]
 
@@ -416,6 +419,31 @@ export function HowToPlayScreen() {
         </Section>
 
         <Section n={9}>
+          <p>
+            מנעול סוגר משבצת ריקה בלוח: <strong>אי אפשר להניח בה אות</strong>, ולכן אי אפשר להאריך או להשלים מילה
+            דרכה, עד שהמנעול נגמר. זה הכלי להגן על מילה או לחסום ליריב את הדרך לבונוס.
+          </p>
+          <ul className="howto__list">
+            <li>לכל שחקן {LOCK_VALUES.length} מנעולים: {LOCK_VALUES.join(', ')} (מספר התורות שהמנעול מחזיק).</li>
+            <li>
+              גוררים מנעול מהמחסן אל <strong>כל משבצת ריקה</strong> בלוח, גם על במת בונוס. אפשר גם ללחוץ על המנעול
+              ואז על המשבצת. אי אפשר להניח מנעול לפני שהונחה המילה הראשונה.
+            </li>
+            <li>
+              הנחת מנעול <strong>עולה לך את כל התור</strong>: בלי מילה, בלי ניקוד ובלי משיכה מהשקית.
+            </li>
+            <li>כל תור של כל אחד מהשחקנים מוריד את הספירה ב־1. כשהיא מגיעה ל־0 המנעול נעלם.</li>
+          </ul>
+          <Figure caption="המשבצת אחרי דג נעולה ל־3 תורות: אי אפשר להוסיף שם ל ולהפוך את דג ל־דגל, וגם לא לגנוב אליה.">
+            <div className="howto__tiles">
+              <LockIcon value={3} />
+              <TileView tile={tileFor('ג', 1)} />
+              <TileView tile={tileFor('ד', 0)} />
+            </div>
+          </Figure>
+        </Section>
+
+        <Section n={10}>
           <ul className="howto__list">
             <li>
               <strong>בונוס:</strong> מניחים את כל {RACK_SIZE} האותיות במהלך אחד? מקבלים עוד +{FULL_RACK_BONUS}.

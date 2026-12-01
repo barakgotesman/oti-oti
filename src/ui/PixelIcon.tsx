@@ -1,8 +1,11 @@
 import type { ReactElement } from 'react'
 import type { Premium } from '../engine/types'
 
+/** Everything PixelIcon can draw: the bonus squares plus the padlock shown on locked tiles. */
+export type IconKind = Premium | 'LOCK'
+
 /** 8x8 pixel sprites for the bonus squares, in the spirit of the fruit and gems on the Bonus board. */
-export const SPRITES: Readonly<Record<Premium, readonly string[]>> = {
+export const SPRITES: Readonly<Record<IconKind, readonly string[]>> = {
   // cherry: letter x2
   DL: ['....gg..', '...g..g.', '..g....g', '.rr..rr.', 'rwrr.rwr', 'rrrr.rrr', 'rrrr.rrr', '.rr..rr.'],
   // grapes: letter x3
@@ -15,6 +18,8 @@ export const SPRITES: Readonly<Record<Premium, readonly string[]>> = {
   GEM: ['..cccc..', '.cwcccb.', 'cwccccbb', 'ccccccbb', '.cccccb.', '..cccb..', '...cb...', '....b...'],
   // star: opening square
   START: ['...yy...', '...yy...', 'yyyyyyyy', '.yyyyyy.', '..yyyy..', '.yyyyyy.', '.yy..yy.', 'y......y'],
+  // padlock: a locked tile (מנעול)
+  LOCK: ['..kkkk..', '.k....k.', '.k....k.', 'yyyyyyyy', 'yyykkyyy', 'yyykkyyy', 'yyyyyyyy', '.yyyyyy.'],
 }
 
 const PALETTE: Readonly<Record<string, string>> = {
@@ -29,7 +34,8 @@ const PALETTE: Readonly<Record<string, string>> = {
   y: '#ffd23f',
 }
 
-export function PixelIcon({ kind, className }: { kind: Premium; className?: string }) {
+/** Draws one 8x8 pixel sprite as crisp SVG squares. */
+export function PixelIcon({ kind, className }: { kind: IconKind; className?: string }) {
   const rects: ReactElement[] = []
   SPRITES[kind].forEach((line, y) => {
     Array.from(line).forEach((ch, x) => {

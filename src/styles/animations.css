@@ -35,6 +35,10 @@
   0% { opacity: 1; transform: scale(1); }
   100% { opacity: 0; transform: scale(1.6); }
 }
+@keyframes lock-snap {
+  0% { transform: scale(1.25); filter: brightness(1.8); }
+  100% { transform: scale(1); }
+}
 @keyframes hot-blink {
   50% { outline-color: transparent; }
 }
@@ -52,6 +56,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tile--drop,
+  .tile--locked,
   .cell--fired::after,
   .score-pop,
   .tile--hot,

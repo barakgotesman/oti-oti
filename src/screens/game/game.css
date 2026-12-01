@@ -205,6 +205,39 @@
     width: 100%;
     padding-block: 9px;
   }
+  /* The locks in hand sit under the letters, the same size as a rack tile, and are dragged like tiles. */
+  /* The bot's remaining locks, small padlocks in a row under its face-down rack. */
+  .pp__locks {
+    --tile: 30px;
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    min-height: var(--tile);
+  }
+  .rack__locks {
+    --tile: clamp(34px, calc(var(--cell) * 0.95), 56px);
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    min-height: var(--tile);
+  }
+  .lock-token {
+    touch-action: none;
+    user-select: none;
+  }
+  .lock-token--draggable {
+    cursor: grab;
+  }
+  .lock-token--draggable:hover {
+    transform: translateY(-2px);
+  }
+  .lock-token--ghost {
+    opacity: 0.3;
+  }
+  .lock-token--selected {
+    transform: translateY(-4px);
+    filter: drop-shadow(0 0 4px #fff);
+  }
   .rack__aux {
     display: grid;
     grid-template-columns: 1fr 1fr;

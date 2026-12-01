@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { BOT_MEDIUM, DIFFICULTIES } from '../bot/config'
 import { chooseBotMove, findPlays } from '../bot/search'
 import { Dictionary } from '../dictionary'
-import { BONUS_POOL, CENTER, GRID_SIZE, POT_ANTE, STEAL_BONUS, createLayout, isCore, isPedestal, isPlayable, premiumAt, randomLayout } from './constants'
+import { BONUS_POOL, CENTER, GRID_SIZE, LOCKED_REASON, POT_ANTE, STEAL_BONUS, createLayout, isCore, isPedestal, isPlayable, premiumAt, randomLayout } from './constants'
 import { clearCells, emptyBoard, finalLetterCells, stealableWords } from './grid'
 import { displayLetter, normalize, toDisplayWord } from './letters'
 import { resolvePlacement } from './placement'
 import { previewMove } from './preview'
 import { mulberry32 } from './rng'
-import { applyMove, checkMove, createGame } from './rules'
+import { applyMove, checkLock, checkMove, createGame } from './rules'
 import { createBag, DISTRIBUTION } from './tiles'
 import type { BaseLetter, Board, Direction, GameState, Placement, PlayerId, Tile } from './types'
 
@@ -280,6 +280,93 @@ describe('stealing', () => {
   })
 })
 
+describe('locks', () => {
+  const laid = put(emptyBoard(), CENTER, CENTER, 'across', 'דג', 1)
+  const lockOn = (state: GameState, row: number, col: number, turnsLeft = 3) => ({
+    ...state,
+    locks: [{ row, col, turnsLeft, owner: 1 as PlayerId }],
+  })
+  const next = { row: CENTER, col: CENTER + 2 } // the square that would turn דג into דגל
+
+  it('costs the turn, spends the lock, and is not a pass', () => {
+    const state = stateWith(laid.board, 'לאבהוזח')
+    const result = applyMove(state, { kind: 'lock', ...next, value: 5 }, dict, mulberry32(1))
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.event.kind).toBe('lock')
+    expect(result.event.lockValue).toBe(5)
+    expect(result.state.turn).toBe(1)
+    expect(result.state.players[0].locksLeft).toEqual([3, 3])
+    expect(result.state.players[0].rack).toEqual(state.players[0].rack) // nothing drawn or played
+    expect(result.state.players[0].score).toBe(0)
+    expect(result.state.consecutivePasses).toBe(0)
+    expect(result.state.board).toEqual(state.board) // the lock is not a tile
+    expect(result.state.locks).toEqual([{ ...next, turnsLeft: 5, owner: 0 }])
+  })
+
+  it('only goes on a free, empty, playable square, with a lock the player still has', () => {
+    const state = stateWith(laid.board, 'לאבהוזח')
+    expect(checkLock(state, { kind: 'lock', ...next, value: 3 })).toBeNull()
+    expect(checkLock(state, { kind: 'lock', row: CENTER, col: CENTER, value: 3 })).not.toBeNull() // a tile is there
+    expect(checkLock(state, { kind: 'lock', row: 0, col: 0, value: 3 })).not.toBeNull() // outside the board
+    expect(checkLock(lockOn(state, next.row, next.col), { kind: 'lock', ...next, value: 3 })).not.toBeNull()
+    const spent = { ...state, players: [{ ...state.players[0], locksLeft: [3] }, state.players[1]] as GameState['players'] }
+    expect(checkLock(spent, { kind: 'lock', ...next, value: 5 })).not.toBeNull()
+  })
+
+  it('waits for the first word, so the opening stars cannot be walled off', () => {
+    const state = stateWith(emptyBoard(), 'לאבהוזח')
+    expect(checkLock(state, { kind: 'lock', row: CENTER, col: CENTER, value: 3 })).not.toBeNull()
+  })
+
+  it('can lock a bonus pedestal square', () => {
+    const state = stateWith(laid.board, 'לאבהוזח')
+    expect(checkLock(state, { kind: 'lock', row: 0, col: 5, value: 3 })).toBeNull() // the TW pedestal in the test layout
+  })
+
+  it('blocks any letter from landing on the locked square', () => {
+    const state = stateWith(laid.board, 'לאבהוזח')
+    const l = state.players[0].rack[0]
+    const extend = [at(next.row, next.col, l)] // דג + ל = דגל
+    expect(checkMove(state, { kind: 'play', placements: extend }, dict).ok).toBe(true)
+    const blocked = checkMove(lockOn(state, next.row, next.col), { kind: 'play', placements: extend }, dict)
+    expect(blocked.ok).toBe(false)
+    if (!blocked.ok) expect(blocked.reason).toBe(LOCKED_REASON)
+  })
+
+  it('does not block squares elsewhere', () => {
+    const state = stateWith(laid.board, 'לאבהוזח')
+    const l = state.players[0].rack[0]
+    const elsewhere = lockOn(state, next.row + 3, next.col)
+    expect(checkMove(elsewhere, { kind: 'play', placements: [at(next.row, next.col, l)] }, dict).ok).toBe(true)
+  })
+
+  it('stops a steal from laying a tile on the locked square', () => {
+    const state = lockOn(stateWith(laid.board, 'לאבהוזח'), next.row, next.col)
+    const victim = { row: CENTER, col: CENTER, dir: 'across' as const, length: 2 }
+    const placements = [at(CENTER, CENTER, laid.tiles[0]), at(CENTER, CENTER + 1, laid.tiles[1]), at(next.row, next.col, state.players[0].rack[0])]
+    expect(checkMove(state, { kind: 'steal', victim, placements }, dict).ok).toBe(false)
+  })
+
+  it('holds for its value in turns of either player, then expires', () => {
+    let state = stateWith(laid.board, 'לאבהוזח')
+    const first = applyMove(state, { kind: 'lock', ...next, value: 3 }, dict, mulberry32(1))
+    expect(first.ok).toBe(true)
+    if (!first.ok) return
+    state = first.state
+    const remaining: number[] = []
+    for (let i = 0; i < 3; i++) {
+      remaining.push(state.locks.length === 0 ? 0 : state.locks[0].turnsLeft)
+      const after = applyMove(state, { kind: 'pass' }, dict, mulberry32(1))
+      expect(after.ok).toBe(true)
+      if (!after.ok) return
+      state = after.state
+    }
+    expect(remaining).toEqual([3, 2, 1])
+    expect(state.locks).toEqual([]) // blocked the opponent, you, then the opponent again
+  })
+})
+
 describe('vertical words', () => {
   it('accepts a first word laid downward across a star, doubled once', () => {
     const [d, g] = tiles('דג')
@@ -417,7 +504,13 @@ describe('bot', () => {
 
   it('scores easy below medium below hard on average over seeded turns', () => {
     const { board } = put(emptyBoard(), CENTER, CENTER, 'across', 'שלומ', 1)
-    const state = { ...stateWith(board, 'אבדגלחט'), turn: 0 as const }
+    // No locks left: this test measures play strength, and a lock turn scores nothing by design.
+    const base = stateWith(board, 'אבדגלחט')
+    const state = {
+      ...base,
+      turn: 0 as const,
+      players: [{ ...base.players[0], locksLeft: [] }, base.players[1]] as GameState['players'],
+    }
     const average = (level: 'easy' | 'medium' | 'hard'): number => {
       let total = 0
       const runs = 60
@@ -431,6 +524,32 @@ describe('bot', () => {
     const [easy, medium, hard] = [average('easy'), average('medium'), average('hard')]
     expect(easy).toBeLessThan(medium)
     expect(medium).toBeLessThan(hard)
+  })
+
+  it('locks more often as the difficulty rises', () => {
+    // A weak position (nothing worth playing) so the bot's lock roll is what decides the move.
+    const { board } = put(emptyBoard(), CENTER, CENTER, 'across', 'שלומ', 1)
+    const state = { ...stateWith(board, 'ץץץץץץץ'), turn: 0 as const }
+    const lockRate = (level: 'easy' | 'medium' | 'hard'): number => {
+      let locks = 0
+      const runs = 150
+      for (let seed = 1; seed <= runs; seed++) {
+        if (chooseBotMove(state, dict, DIFFICULTIES[level], mulberry32(seed)).kind === 'lock') locks++
+      }
+      return locks / runs
+    }
+    const [easy, medium, hard] = [lockRate('easy'), lockRate('medium'), lockRate('hard')]
+    expect(easy).toBeLessThan(medium)
+    expect(medium).toBeLessThan(hard)
+  }, 30_000)
+
+  it('only ever picks legal locks', () => {
+    const { board } = put(emptyBoard(), CENTER, CENTER, 'across', 'שלומ', 1)
+    const state = { ...stateWith(board, 'ץץץץץץץ'), turn: 0 as const }
+    for (let seed = 1; seed <= 100; seed++) {
+      const move = chooseBotMove(state, dict, DIFFICULTIES.hard, mulberry32(seed))
+      if (move.kind === 'lock') expect(checkLock(state, move)).toBeNull()
+    }
   })
 
   it('plays a whole bot-vs-bot game to a legal end', () => {

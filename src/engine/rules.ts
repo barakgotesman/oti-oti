@@ -1,11 +1,14 @@
 import {
   FULL_RACK_BONUS,
+  isPlayable,
+  LOCKED_REASON,
+  LOCK_VALUES,
   MAX_CONSECUTIVE_PASSES,
   POT_ANTE,
   RACK_SIZE,
   STEAL_BONUS,
 } from './constants'
-import { clearCells, emptyBoard, stealableWords, wordCells } from './grid'
+import { clearCells, emptyBoard, inBounds, isBoardEmpty, isLocked, stealableWords, wordCells } from './grid'
 import { toDisplayWord } from './letters'
 import { resolvePlacement, type Resolution } from './placement'
 import { shuffle, type Rng } from './rng'
@@ -16,6 +19,7 @@ import type {
   Cell,
   GameEvent,
   GameState,
+  Lock,
   Move,
   Placement,
   PlayerId,
@@ -42,13 +46,20 @@ export function createGame(rng: Rng, names: readonly [string, string] = ['אתה
   const bag = createBag(rng)
   const a = draw([], bag)
   const b = draw([], a.bag)
-  const player = (id: PlayerId, rack: Tile[]): PlayerState => ({ id, name: names[id], rack, score: 0 })
+  const player = (id: PlayerId, rack: Tile[]): PlayerState => ({
+    id,
+    name: names[id],
+    rack,
+    score: 0,
+    locksLeft: [...LOCK_VALUES],
+  })
   return {
     players: [player(0, a.rack), player(1, b.rack)],
     board: emptyBoard(),
     layout: randomLayout(rng), // drawn after the racks, so a seed's tiles don't depend on the board
     bag: b.bag,
     pot: 0,
+    locks: [],
     turn: 0,
     turnNumber: 1,
     consecutivePasses: 0,
@@ -116,7 +127,7 @@ export function checkMove(
   }
   if (move.kind === 'steal' && rackTilesUsed.length === 0) return fail('בגניבה חייבים להוסיף אות מהמחסן')
 
-  const resolved = resolvePlacement(baseBoard, state.layout, placements, dict)
+  const resolved = resolvePlacement(baseBoard, state.layout, placements, dict, state.locks)
   if (!resolved.ok) return fail(resolved.reason)
 
   const isSteal = move.kind === 'steal'
@@ -156,17 +167,56 @@ interface Pending {
   readonly pot: number
 }
 
-function finishTurn(state: GameState, pending: Pending, event: GameEvent, passed: boolean): MoveResult {
+/**
+ * Validates a lock move for the player whose turn it is: they must still own a lock of that value,
+ * and the target must be an empty, playable square that is not already locked. Locks wait until the
+ * first word is down, so they can't be used to wall off the opening stars. Pure.
+ *
+ * @returns An error reason, or `null` when the lock is legal.
+ */
+export function checkLock(state: GameState, move: Extract<Move, { kind: 'lock' }>): string | null {
+  const me = state.players[state.turn]
+  if (!me.locksLeft.includes(move.value)) return 'לא נשארו לך מנעולים כאלה'
+  if (isBoardEmpty(state.board)) return 'אפשר להניח מנעולים רק אחרי שהונחה המילה הראשונה'
+  if (
+    !inBounds(move.row, move.col) ||
+    !isPlayable(state.layout, move.row, move.col) ||
+    state.board[move.row][move.col] !== null
+  ) {
+    return 'אפשר להניח מנעול רק על משבצת ריקה בלוח'
+  }
+  if (isLocked(state.locks, move.row, move.col)) return LOCKED_REASON
+  return null
+}
+
+/**
+ * Ends the current turn: hands play to the other player, ticks every active lock down by one
+ * (dropping those that run out) and then adds a lock placed this turn, so a lock of N holds for the
+ * next N turns of either player.
+ *
+ * @param added A lock placed this turn; it is not ticked on the turn it is placed.
+ */
+function finishTurn(
+  state: GameState,
+  pending: Pending,
+  event: GameEvent,
+  passed: boolean,
+  added?: Lock,
+): MoveResult {
   const mover = pending.players[state.turn]
   const consecutivePasses = passed ? state.consecutivePasses + 1 : 0
   const over =
     consecutivePasses >= MAX_CONSECUTIVE_PASSES || (pending.bag.length === 0 && mover.rack.length === 0)
+  const locks = state.locks
+    .map((l) => ({ ...l, turnsLeft: l.turnsLeft - 1 }))
+    .filter((l) => l.turnsLeft > 0)
   return {
     ok: true,
     event,
     state: {
       ...pending,
       layout: state.layout,
+      locks: added === undefined ? locks : [...locks, added],
       turn: otherPlayer(state.turn),
       turnNumber: state.turnNumber + 1,
       consecutivePasses,
@@ -193,6 +243,25 @@ export function applyMove(state: GameState, move: Move, dict: WordLookup, rng: R
   }
 
   if (move.kind === 'pass') return finishTurn(state, state, base, true)
+
+  if (move.kind === 'lock') {
+    const reason = checkLock(state, move)
+    if (reason !== null) return { ok: false, reason }
+    const spent = me.locksLeft.indexOf(move.value)
+    const locksLeft = me.locksLeft.filter((_, i) => i !== spent)
+    return finishTurn(
+      state,
+      { ...state, players: withPlayer(state.players, { ...me, locksLeft }) },
+      {
+        ...base,
+        kind: 'lock',
+        lockValue: move.value,
+        placed: [{ row: move.row, col: move.col }],
+      },
+      false,
+      { row: move.row, col: move.col, turnsLeft: move.value, owner: me.id },
+    )
+  }
 
   if (move.kind === 'exchange') {
     if (state.bag.length < RACK_SIZE) return { ok: false, reason: 'אין מספיק אותיות בשקית להחלפה' }

@@ -73,6 +73,8 @@ save("play", render([(0, 0.07, "square", note(7), 0.35), (0.07, 0.1, "square", n
 fanfare = [(i * 0.1, 0.16, "square", note(s), 0.4) for i, s in enumerate([0, 4, 7, 12, 16, 19])]
 fanfare.append((0.62, 0.5, "square", note(24), 0.45))
 save("steal", render(fanfare))
+# Tile locked: a metal click followed by a low clunk, like a padlock snapping shut.
+save("lock", render([(0, 0.03, "noise", 0, 0.5), (0, 0.05, "square", note(19), 0.3), (0.07, 0.12, "tri", 90, 0.9)]))
 # Pot collected: coin shower.
 save("pot", render([(i * 0.045, 0.09, "square", note(19 + (i % 3) * 4), 0.35) for i in range(9)]))
 # Bot's turn starts: soft tick.

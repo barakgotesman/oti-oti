@@ -1,5 +1,5 @@
 import { GRID_SIZE } from './constants'
-import type { Board, BoardTile, Cell, Direction, PlayerId, WordRef } from './types'
+import type { Board, BoardTile, Cell, Direction, Lock, PlayerId, WordRef } from './types'
 
 export const cellKey = (row: number, col: number): string => `${row},${col}`
 
@@ -35,8 +35,17 @@ export function clearCells(board: Board, cells: readonly Cell[]): Board {
 }
 
 /**
+ * Whether a lock currently sits on a square.
+ *
+ * @param locks The active locks.
+ */
+export function isLocked(locks: readonly Lock[], row: number, col: number): boolean {
+  return locks.some((l) => l.row === row && l.col === col)
+}
+
+/**
  * Words that can be stolen: runs of 2+ tiles whose tiles are not crossed by another word
- * (so lifting them cannot break a neighbouring word) and that contain at least one tile
+ * (so lifting them cannot break a neighbouring word), that contain at least one tile
  * the thief does not own.
  */
 export function stealableWords(board: Board, thief: PlayerId): WordRef[] {

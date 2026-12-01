@@ -14,10 +14,11 @@ import { useAudioStore, useSfx } from '../../audio/sfx'
 import type { Dictionary } from '../../dictionary'
 import { RACK_SIZE } from '../../engine/constants'
 import { cellKey } from '../../engine/grid'
-import type { GameState, Tile } from '../../engine/types'
+import type { GameState, LockValue, Tile } from '../../engine/types'
 import { BOT, HUMAN, useGameStore } from '../../store/gameStore'
 import { CreditsDialog } from '../../ui/CreditsDialog'
 import type { MascotMood } from '../../ui/Mascot'
+import { LockIcon } from '../../ui/LockIcon'
 import { TileView } from '../../ui/Tile'
 import { Board } from './Board'
 import { BotPanel } from './BotPanel'
@@ -63,9 +64,11 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
   const navigate = useNavigate()
   /** The tile being dragged and its on-screen size, so the floating copy matches the original exactly. */
   const [dragging, setDragging] = useState<{ tile: Tile; size: number } | null>(null)
+  /** The lock being dragged (its value and on-screen size), shown as a floating copy like a tile. */
+  const [draggingLock, setDraggingLock] = useState<{ value: LockValue; size: number } | null>(null)
   const [dialog, setDialog] = useState<'letters' | 'info' | 'credits' | null>(null)
 
-  const { preview, board, hand, tray, liftedIds, myTurn, finalCells, stealable } = useBoardDerived(
+  const { preview, board, hand, tray, liftedIds, myTurn, finalCells, stealable, locks } = useBoardDerived(
     game,
     dict,
     pending,
@@ -81,16 +84,25 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
 
   const onDragStart = (event: DragStartEvent) => {
     const tileId = event.active.data.current?.tileId as number | undefined
+    const lockValue = event.active.data.current?.lockValue as LockValue | undefined
     const tile = hand.find((t) => t.id === tileId)
     // The overlay lives outside .game, so it can't use the --cell/--tile variables: pass the measured size.
-    const grabbed = (event.activatorEvent.target as HTMLElement | null)?.closest('.tile')
+    const grabbed = (event.activatorEvent.target as HTMLElement | null)?.closest('.tile, .lock-token')
     const size = grabbed?.getBoundingClientRect().width ?? event.active.rect.current.initial?.width ?? 48
     setDragging(tile ? { tile, size } : null)
+    setDraggingLock(lockValue === undefined ? null : { value: lockValue, size })
     play('pickup')
   }
 
   const onDragEnd = (event: DragEndEvent) => {
     setDragging(null)
+    setDraggingLock(null)
+    const lockValue = event.active.data.current?.lockValue as LockValue | undefined
+    if (lockValue !== undefined) {
+      const square = event.over?.data.current as { row: number; col: number } | undefined
+      if (square) store.placeLock(square.row, square.col, lockValue)
+      return
+    }
     const tileId = event.active.data.current?.tileId as number | undefined
     const over = event.over
     if (tileId === undefined || over === null) return
@@ -103,7 +115,8 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
   }
 
   const onCellClick = (row: number, col: number) => {
-    if (store.clickCell(row, col)) play('snap')
+    if (store.lockValue !== null) store.placeLock(row, col)
+    else if (store.clickCell(row, col)) play('snap')
   }
 
   // The cat is the bot's face: it reacts to what just happened.
@@ -121,7 +134,10 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
       collisionDetection={pointerWithin}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
-      onDragCancel={() => setDragging(null)}
+      onDragCancel={() => {
+        setDragging(null)
+        setDraggingLock(null)
+      }}
     >
       <main className="game">
         <TopBar
@@ -152,10 +168,13 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
               myTurn={myTurn}
               hasPending={pending.length > 0}
               shaking={shaking}
+              locksLeft={me.locksLeft}
+              lockValue={store.lockValue}
               onSelect={store.selectTile}
               onSubmit={store.submit}
               onRecall={store.recall}
               onPass={store.pass}
+              onSelectLock={store.selectLock}
             />
           </PlayerPanel>
 
@@ -170,6 +189,7 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
               firedCells={toKeys(lastEvent?.premiumCells)}
               lastPlaced={toKeys(lastEvent?.placed)}
               interactive={myTurn}
+              locks={locks}
               onCellClick={onCellClick}
               onPendingClick={store.unplaceTile}
               onSteal={store.liftWord}
@@ -183,6 +203,7 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
             thinking={store.botThinking}
             rackCount={bot.rack.length}
             bagCount={game.bag.length}
+            locksLeft={bot.locksLeft}
           />
         </div>
       </main>
@@ -202,6 +223,13 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
       {dialog === 'credits' && <CreditsDialog onClose={() => setDialog(null)} />}
 
       <DragOverlay dropAnimation={null}>
+        {draggingLock && (
+          <LockIcon
+            value={draggingLock.value}
+            className="lock-icon--overlay"
+            style={{ ['--tile' as string]: `${draggingLock.size}px` }}
+          />
+        )}
         {dragging && (
           <TileView
             tile={dragging.tile}

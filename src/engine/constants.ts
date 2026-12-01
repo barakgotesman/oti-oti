@@ -1,5 +1,5 @@
 import { shuffle, type Rng } from './rng'
-import type { BoardLayout, Cell, Premium } from './types'
+import type { BoardLayout, Cell, LockValue, Premium } from './types'
 
 /**
  * The grid is 12x12 but not a flat square: a 10x10 core (rows/cols 1..10) plus a few bonus "pedestals"
@@ -18,6 +18,10 @@ export const STEAL_BONUS = 10
 export const FULL_RACK_BONUS = 20
 /** The game ends after this many passes/exchanges in a row. */
 export const MAX_CONSECUTIVE_PASSES = 4
+/** The locks (מנעולים) each player starts with: two 3-turn locks and one 5-turn lock. */
+export const LOCK_VALUES: readonly LockValue[] = [3, 3, 5]
+/** Shown when a move would put a letter on a locked square. */
+export const LOCKED_REASON = 'המשבצת נעולה במנעול'
 
 const LAST = GRID_SIZE - 1
 

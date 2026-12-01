@@ -52,28 +52,44 @@ export interface WordRef extends Cell {
   readonly length: number
 }
 
+/** A lock's strength: how many turns (of either player) it keeps its square blocked. */
+export type LockValue = 3 | 5
+
+/** A lock sitting on an empty board square: no letter can be placed there while it holds. */
+export interface Lock extends Cell {
+  /** Turns (either player's) the lock still holds; it is removed when this reaches 0. */
+  readonly turnsLeft: number
+  /** The player who spent a turn placing it. */
+  readonly owner: PlayerId
+}
+
 export interface PlayerState {
   readonly id: PlayerId
   readonly name: string
   readonly rack: readonly Tile[]
   readonly score: number
+  /** Values of the locks this player has not used yet. */
+  readonly locksLeft: readonly LockValue[]
 }
 
 export type Move =
   | { readonly kind: 'play'; readonly placements: readonly Placement[] }
   | { readonly kind: 'steal'; readonly victim: WordRef; readonly placements: readonly Placement[] }
+  | { readonly kind: 'lock'; readonly row: number; readonly col: number; readonly value: LockValue }
   | { readonly kind: 'exchange' }
   | { readonly kind: 'pass' }
 
 export interface GameEvent {
   readonly turnNumber: number
-  readonly kind: 'play' | 'steal' | 'exchange' | 'pass'
+  readonly kind: 'play' | 'steal' | 'lock' | 'exchange' | 'pass'
   readonly player: PlayerId
   /** Main word in display form (with final letter). Empty for exchange/pass. */
   readonly word: string
   /** Cross-words formed by the same move. */
   readonly extraWords: readonly string[]
   readonly victimWord?: string
+  /** For a lock move: the strength of the lock that was placed. */
+  readonly lockValue?: LockValue
   readonly score: number
   readonly potWon: number
   readonly placed: readonly Cell[]
@@ -90,6 +106,8 @@ export interface GameState {
   readonly layout: BoardLayout
   readonly bag: readonly Tile[]
   readonly pot: number
+  /** Active locks on board tiles. */
+  readonly locks: readonly Lock[]
   readonly turn: PlayerId
   readonly turnNumber: number
   readonly consecutivePasses: number

@@ -14,6 +14,8 @@ export function describeEvent(event: GameEvent): string {
       return `${who}: ${event.word}${extra} · +${event.score}${pot}`
     case 'steal':
       return `${who} גנב "${event.victimWord}" ← ${event.word}${extra} · +${event.score}${pot}`
+    case 'lock':
+      return `${who} הניח מנעול ל־${event.lockValue} תורות 🔒`
     case 'exchange':
       return `${who} החליף אותיות`
     case 'pass':

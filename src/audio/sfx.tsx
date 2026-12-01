@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useMemo, type ReactNode } from 
 import useSound from 'use-sound'
 import { create } from 'zustand'
 
-export type SfxName = 'pickup' | 'snap' | 'buzz' | 'chime' | 'play' | 'steal' | 'pot' | 'turn' | 'end'
+export type SfxName = 'pickup' | 'snap' | 'buzz' | 'chime' | 'play' | 'steal' | 'lock' | 'pot' | 'turn' | 'end'
 
 const MUTE_KEY = 'oti-oti:muted'
 
@@ -45,13 +45,14 @@ export function SfxProvider({ children }: { children: ReactNode }) {
   const [chime] = useSound('/sounds/chime.wav', options)
   const [play] = useSound('/sounds/play.wav', options)
   const [steal] = useSound('/sounds/steal.wav', options)
+  const [lock] = useSound('/sounds/lock.wav', options)
   const [pot] = useSound('/sounds/pot.wav', options)
   const [turn] = useSound('/sounds/turn.wav', options)
   const [end] = useSound('/sounds/end.wav', options)
 
   const sounds = useMemo(
-    () => ({ pickup, snap, buzz, chime, play, steal, pot, turn, end }),
-    [pickup, snap, buzz, chime, play, steal, pot, turn, end],
+    () => ({ pickup, snap, buzz, chime, play, steal, lock, pot, turn, end }),
+    [pickup, snap, buzz, chime, play, steal, lock, pot, turn, end],
   )
   const playSound = useCallback<Play>((name) => sounds[name](), [sounds])
 

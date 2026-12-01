@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import type { Dictionary } from '../../dictionary'
 import { cellKey, finalLetterCells, inBounds, stealableWords, wordCells } from '../../engine/grid'
 import { previewMove } from '../../engine/preview'
-import type { Board, GameState, Placement, Tile, WordRef } from '../../engine/types'
+import type { Board, GameState, Lock, Placement, Tile, WordRef } from '../../engine/types'
 import { HUMAN, handTiles, visibleBoard, type Lift } from '../../store/gameStore'
 
 /** Everything the game screen derives from the raw game state to render the board and rack. */
@@ -18,6 +18,8 @@ export interface BoardDerived {
   finalCells: ReadonlySet<string>
   /** Cell key -> the bot word it belongs to, for every word the player may steal right now. */
   stealable: ReadonlyMap<string, WordRef>
+  /** Cell key -> the active lock on that tile. */
+  locks: ReadonlyMap<string, Lock>
 }
 
 /**
@@ -55,5 +57,7 @@ export function useBoardDerived(
     }
   }
 
-  return { preview, board, hand, tray, liftedIds, myTurn, finalCells, stealable }
+  const locks = new Map(game.locks.map((l) => [cellKey(l.row, l.col), l]))
+
+  return { preview, board, hand, tray, liftedIds, myTurn, finalCells, stealable, locks }
 }
