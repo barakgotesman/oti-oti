@@ -183,8 +183,7 @@
 
   /* The title-screen copy of the real board: same classes, same tile sizing rules, tilted a little. */
   .menu__art {
-    --ring: 0.66;
-    --cell: clamp(24px, min(3.7vw, 5.8vh), 52px);
+    --cell: clamp(24px, min(3.5vw, 5.5vh), 50px);
     position: absolute;
     left: 2vw;
     top: calc((100% - var(--strip-h)) / 2);

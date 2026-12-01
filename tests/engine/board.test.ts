@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BONUS_POOL, CENTER, GRID_SIZE, isCore, isPedestal, isPlayable, premiumAt, randomLayout } from '@/engine/constants'
-import { clearCells, emptyBoard, finalLetterCells } from '@/engine/grid'
+import { clearCells, emptyBoard } from '@/engine/grid'
 import { resolvePlacement } from '@/engine/placement'
 import { mulberry32 } from '@/engine/rng'
 import { createGame } from '@/engine/rules'
@@ -67,12 +67,6 @@ describe('board shape', () => {
 
 
 describe('grid helpers', () => {
-  it('draws the last letter of a horizontal word in final form', () => {
-    const { board } = put(emptyBoard(), CENTER, CENTER, 'across', 'שלומ', 0)
-    const finals = finalLetterCells((r, c) => board[r]?.[c] != null)
-    expect([...finals]).toEqual([`${CENTER},${CENTER + 3}`])
-  })
-
   it('clears cells without touching the original board', () => {
     const { board } = put(emptyBoard(), 1, 1, 'across', 'אב', 0)
     const cleared = clearCells(board, [{ row: 1, col: 1 }])

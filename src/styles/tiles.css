@@ -75,31 +75,6 @@
   .tile--stealable {
     cursor: pointer;
   }
-  /* A locked tile (מנעול): a padlock with the turns left sits on its corner, and the tile is dimmed a little. */
-  .tile--locked {
-    filter: saturate(0.7) brightness(0.92);
-    animation: lock-snap 260ms steps(5);
-  }
-  .tile__lock {
-    position: absolute;
-    top: -3px;
-    right: -3px;
-    display: flex;
-    align-items: center;
-    gap: 1px;
-    padding: 0 2px;
-    background: var(--color-ink);
-    border-radius: 3px;
-    color: #fff;
-    font-family: var(--font-sans);
-    font-size: calc(var(--tile, var(--cell)) * 0.26);
-    line-height: 1.2;
-    pointer-events: none;
-  }
-  .tile__lock-icon {
-    width: calc(var(--tile, var(--cell)) * 0.26);
-    height: calc(var(--tile, var(--cell)) * 0.26);
-  }
   /* Lock SVG (מנעול): sized like a tile, so one rule fits the rack, the board squares and the drag overlay. */
   .lock-icon {
     display: block;
@@ -114,15 +89,6 @@
   .cell__lock {
     animation: lock-snap 260ms steps(5);
     pointer-events: none;
-  }
-  /* Lock mode: every free tile on the board pulses so the player sees what can be locked. */
-  .tile--lockable {
-    cursor: pointer;
-    outline: 3px dashed var(--color-gold);
-    outline-offset: -1px;
-  }
-  .tile--lockable:hover {
-    transform: translateY(-2px);
   }
   .tile--drop {
     animation: tile-drop 220ms steps(5);
@@ -140,8 +106,8 @@
   .board {
     position: relative;
     display: grid;
-    grid-template-columns: calc(var(--cell) * var(--ring)) repeat(10, var(--cell)) calc(var(--cell) * var(--ring));
-    grid-template-rows: calc(var(--cell) * var(--ring)) repeat(10, var(--cell)) calc(var(--cell) * var(--ring));
+    grid-template-columns: repeat(12, var(--cell));
+    grid-template-rows: repeat(12, var(--cell));
     --bevel: max(2px, calc(var(--cell) * 0.09)); /* thickness of every cell and tile edge, scaled with the board */
     gap: max(2px, calc(var(--cell) * 0.05));
     width: max-content;
@@ -175,11 +141,10 @@
   }
   /* Gold bonus pedestal sitting against the outside of the border, like the fruit on the original board. */
   .cell--pedestal {
-    --tile: calc(var(--cell) * var(--ring)); /* a letter on a pedestal is sized to fit it */
     z-index: 2;
     place-self: center;
-    width: calc(var(--cell) * var(--ring));
-    height: calc(var(--cell) * var(--ring));
+    width: var(--cell);
+    height: var(--cell);
     box-sizing: border-box;
     background: var(--color-gold);
     border: var(--bevel) solid;

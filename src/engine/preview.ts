@@ -1,4 +1,3 @@
-import { toDisplayWord } from './letters'
 import { checkMove } from './rules'
 import type { GameState, Placement, WordLookup, WordRef } from './types'
 
@@ -36,7 +35,7 @@ export function previewMove(
   if (!checked.ok) return { status: 'invalid', reason: checked.reason }
   return {
     status: 'valid',
-    words: checked.resolution.words.map((w) => ({ text: toDisplayWord(w.text), score: w.score })),
+    words: checked.resolution.words.map((w) => ({ text: w.text, score: w.score })),
     points: checked.points,
     potWon: checked.potWon,
     gain: checked.gain,

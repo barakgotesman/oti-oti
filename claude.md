@@ -87,7 +87,7 @@ This layer defines **which Hebrew words exist in the game** and **how common the
 This layer checks **whether a played or stolen word is valid** and **how Hebrew letters and word forms behave on the board**.
 
 * **Deterministic Word Validation at Runtime:** Validate candidate words against the loaded in-memory dictionary in near-$O(1)$ time. Never use live LLM calls during turns, avoiding hallucinations and latency.
-* **Final Letters Normalization (מנצפ"ך):** Normalize and handle final Hebrew letter forms (`ך`, `ם`, `ן`, `ף`, `ץ`) consistently across rack tiles, word placement, anagramming/stealing, and score calculation.
+* **Final Letters Normalization (מנצפ"ך):** Normalize and handle final Hebrew letter forms (`ך`, `ם`, `ן`, `ף`, `ץ`) consistently across rack tiles, word placement, anagramming/stealing, and score calculation. **Never show final forms in the UI:** tiles, words, the move log and messages always display the base letter (`כ מ נ פ צ`), even at the end of a word; only the algorithm folds them via `normalize`.
 - **Role of `DictaBERT` (Offline Morphological Helper vs. Live Validation):**
   - `DictaBERT` is trained on Hebrew and performs **morphological analysis**—breaking down prefixes, identifying grammatical structure, or finding base forms (lemmas)—**not** counting word frequency or serving as the real-time word validator during a turn.
   - Keep any `DictaBERT` or morphological analysis strictly in **offline data preparation scripts** if used (for example, understanding grammatical/base forms or cleaning dictionary entries ahead of time), never running heavy models in-browser during gameplay. Players place complete words on rows, while corpus occurrence counts drive frequency tiering.

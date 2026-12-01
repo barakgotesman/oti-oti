@@ -27,19 +27,14 @@ const ART_WORDS: ReadonlyArray<{ word: string; row: number; col: number; dir: 'a
 export function TitleBoard() {
   const layout = useMemo(() => randomLayout(mulberry32((Math.random() * 2 ** 32) >>> 0)), [])
   const crossword = useMemo(() => {
-    const cells = new Map<string, { tile: Tile; tone: 'silver' | 'bot'; final: boolean }>()
+    const cells = new Map<string, { tile: Tile; tone: 'silver' | 'bot' }>()
     let id = 0
     for (const { word, row, col, dir, tone } of ART_WORDS) {
       Array.from(word).forEach((letter, i) => {
         const r = dir === 'down' ? row + i : row
         const c = dir === 'across' ? col + i : col
-        cells.set(`${r},${c}`, { tile: tileFor(letter, id++), tone, final: false })
+        cells.set(`${r},${c}`, { tile: tileFor(letter, id++), tone })
       })
-    }
-    // The last letter of a horizontal word takes its final form, as on the real board.
-    for (const [key, cell] of cells) {
-      const [r, c] = key.split(',').map(Number)
-      if (cells.has(`${r},${c - 1}`) && !cells.has(`${r},${c + 1}`)) cell.final = true
     }
     return cells
   }, [])
@@ -58,7 +53,7 @@ export function TitleBoard() {
           return (
             <div key={`${row},${col}`} className={`cell ${kind}`} style={{ gridRow: row + 1, gridColumn: col + 1 }}>
               {entry ? (
-                <TileView tile={entry.tile} final={entry.final} tone={entry.tone} />
+                <TileView tile={entry.tile} tone={entry.tone} />
               ) : premium ? (
                 <PixelIcon kind={premium} className="cell__icon" />
               ) : null}

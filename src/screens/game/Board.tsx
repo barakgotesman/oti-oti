@@ -15,7 +15,6 @@ interface BoardProps {
   pending: readonly Placement[]
   /** Whether the tiles resting on the board form a legal move right now. */
   pendingOk: boolean
-  finalCells: ReadonlySet<string>
   /** cellKey -> the stealable word that cell belongs to. */
   stealable: ReadonlyMap<string, WordRef>
   firedCells: ReadonlySet<string>
@@ -35,7 +34,6 @@ interface CellProps {
   boardTile: BoardTile | null
   pending: Placement | undefined
   pendingOk: boolean
-  final: boolean
   steal: WordRef | undefined
   hot: boolean
   fired: boolean
@@ -53,7 +51,7 @@ interface CellProps {
  * or a tile resting there before the move is submitted.
  */
 function BoardCell(props: CellProps) {
-  const { layout, row, col, boardTile, pending, final, steal, hot, lock } = props
+  const { layout, row, col, boardTile, pending, steal, hot, lock } = props
   const premium = premiumAt(layout, row, col)
   const occupied = boardTile !== null
   const { setNodeRef, isOver } = useDroppable({ id: `cell-${row}-${col}`, data: { row, col }, disabled: occupied || lock !== undefined })
@@ -88,7 +86,6 @@ function BoardCell(props: CellProps) {
       {boardTile ? (
         <TileView
           tile={boardTile.tile}
-          final={final}
           tone={boardTile.owner === 0 ? 'silver' : 'bot'}
           className={[
             hot ? 'tile--hot' : '',
@@ -103,7 +100,6 @@ function BoardCell(props: CellProps) {
       ) : pending ? (
         <DraggableTile
           tile={pending.tile}
-          final={final}
           pending={props.pendingOk ? 'ok' : 'bad'}
           disabled={!props.interactive}
           onClick={() => props.onPendingClick(pending.tile.id)}
@@ -144,7 +140,6 @@ export function Board(props: BoardProps) {
             boardTile={board[row][col]}
             pending={pendingByCell.get(key)}
             pendingOk={props.pendingOk}
-            final={props.finalCells.has(key)}
             steal={stealable.get(key)}
             hot={hotCells.has(key)}
             fired={props.firedCells.has(key)}

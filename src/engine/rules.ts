@@ -9,7 +9,6 @@ import {
   STEAL_BONUS,
 } from './constants'
 import { clearCells, emptyBoard, inBounds, isBoardEmpty, isLocked, stealableWords, wordCells } from './grid'
-import { toDisplayWord } from './letters'
 import { resolvePlacement, type Resolution } from './placement'
 import { shuffle, type Rng } from './rng'
 import { randomLayout } from './constants'
@@ -112,7 +111,7 @@ export function checkMove(
     lifted = wordCells(victim)
     const victimTiles = lifted.map(({ row, col }) => state.board[row][col]!.tile)
     victimIds = new Set(victimTiles.map((t) => t.id))
-    victimWord = toDisplayWord(victimTiles.map((t) => t.letter).join(''))
+    victimWord = victimTiles.map((t) => t.letter).join('')
     baseBoard = clearCells(state.board, lifted)
     const placedIds = new Set(placements.map((p) => p.tile.id))
     for (const id of victimIds) {
@@ -286,8 +285,8 @@ export function applyMove(state: GameState, move: Move, dict: WordLookup, rng: R
   const event: GameEvent = {
     ...base,
     kind: checked.isSteal ? 'steal' : 'play',
-    word: toDisplayWord(main.text),
-    extraWords: cross.map((w) => toDisplayWord(w.text)),
+    word: main.text,
+    extraWords: cross.map((w) => w.text),
     victimWord: checked.victimWord,
     score: checked.gain,
     potWon: checked.potWon,

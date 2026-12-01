@@ -68,7 +68,7 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
   const [draggingLock, setDraggingLock] = useState<{ value: LockValue; size: number } | null>(null)
   const [dialog, setDialog] = useState<'letters' | 'info' | 'credits' | null>(null)
 
-  const { preview, board, hand, tray, liftedIds, myTurn, finalCells, stealable, locks } = useBoardDerived(
+  const { preview, board, hand, tray, liftedIds, myTurn, stealable, locks } = useBoardDerived(
     game,
     dict,
     pending,
@@ -179,7 +179,6 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
               layout={game.layout}
               pending={pending}
               pendingOk={preview.status === 'valid'}
-              finalCells={finalCells}
               stealable={stealable}
               firedCells={toKeys(lastEvent?.premiumCells)}
               lastPlaced={toKeys(lastEvent?.placed)}

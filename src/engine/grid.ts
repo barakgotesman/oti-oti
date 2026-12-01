@@ -84,21 +84,3 @@ export function stealableWords(board: Board, thief: PlayerId): WordRef[] {
   }
   return found
 }
-
-/**
- * Cells whose letter should be drawn in its final form (ך ם ן ף ץ): the last letter of a
- * horizontal word, or of a vertical word that has no horizontal run through that cell.
- */
-export function finalLetterCells(filled: (row: number, col: number) => boolean): Set<string> {
-  const finals = new Set<string>()
-  for (let row = 0; row < GRID_SIZE; row++) {
-    for (let col = 0; col < GRID_SIZE; col++) {
-      if (!filled(row, col)) continue
-      const acrossRun = filled(row, col - 1) || filled(row, col + 1)
-      const endsAcross = filled(row, col - 1) && !filled(row, col + 1)
-      const endsDown = filled(row - 1, col) && !filled(row + 1, col)
-      if (endsAcross || (!acrossRun && endsDown)) finals.add(cellKey(row, col))
-    }
-  }
-  return finals
-}

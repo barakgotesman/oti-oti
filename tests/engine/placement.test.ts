@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BOT_MEDIUM } from '@/bot/config'
 import { findPlays } from '@/bot/search'
 import { CENTER } from '@/engine/constants'
-import { emptyBoard, finalLetterCells, stealableWords } from '@/engine/grid'
+import { emptyBoard, stealableWords } from '@/engine/grid'
 import { resolvePlacement } from '@/engine/placement'
 import { mulberry32 } from '@/engine/rng'
 import { applyMove } from '@/engine/rules'
@@ -97,16 +97,6 @@ describe('vertical words', () => {
     expect(result.event.victimWord).toBe('דג')
     expect(result.event.word).toBe('דגל')
     expect(result.state.board[CENTER + 2][CENTER]?.owner).toBe(0)
-  })
-
-  it('draws the last letter of a vertical word in final form, unless a horizontal word runs through it', () => {
-    const { board } = put(emptyBoard(), 2, 4, 'down', 'שלומ', 0)
-    const filled = (r: number, c: number) => board[r]?.[c] != null
-    expect([...finalLetterCells(filled)]).toEqual(['5,4'])
-    // A word crossing the last cell horizontally takes over: that cell is no longer a vertical ending.
-    const crossed = put(board, 5, 3, 'across', 'אמב', 0).board
-    const finals = finalLetterCells((r, c) => crossed[r]?.[c] != null)
-    expect(finals.has('5,4')).toBe(false)
   })
 
   it('lets the bot find vertical plays, and every one is legal', () => {

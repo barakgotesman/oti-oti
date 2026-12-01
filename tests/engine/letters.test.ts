@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { displayLetter, normalize, toDisplayWord } from '@/engine/letters'
+import { normalize } from '@/engine/letters'
 
 describe('letters', () => {
-  it('folds final letters into base forms and back for display', () => {
+  it('folds final letters into base forms so words compare in one alphabet', () => {
     expect(normalize('שלום')).toBe('שלומ')
-    expect(displayLetter('מ', true)).toBe('ם')
-    expect(displayLetter('מ', false)).toBe('מ')
-    expect(toDisplayWord('שלומ')).toBe('שלום')
+    expect(normalize('אץ')).toBe('אצ')
+    expect(normalize('שלומ')).toBe('שלומ')
   })
 })

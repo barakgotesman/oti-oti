@@ -1,6 +1,6 @@
 import { GRID_SIZE, LOCKED_REASON, MIN_WORD_LENGTH, isPlayable, isStart, premiumAt } from './constants'
 import { inBounds, isBoardEmpty, isLocked } from './grid'
-import { normalize, toDisplayWord } from './letters'
+import { normalize } from './letters'
 import type { Board, BoardLayout, Cell, Direction, Lock, Placement, Tile, WordLookup } from './types'
 
 export interface WordCell extends Cell {
@@ -126,7 +126,7 @@ export function resolvePlacement(
   const words: PlacedWord[] = []
   for (const run of runs) {
     const text = run.map((cell) => cell.tile.letter).join('')
-    if (!dict.has(normalize(text))) return fail(`"${toDisplayWord(text)}" לא נמצאת במילון`)
+    if (!dict.has(normalize(text))) return fail(`"${text}" לא נמצאת במילון`)
     words.push({ text, cells: run, score: scoreRun(run, layout) })
   }
 

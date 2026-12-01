@@ -9,7 +9,6 @@ import {
   STEAL_BONUS,
 } from '../../engine/constants'
 import { cellKey, wordCells } from '../../engine/grid'
-import { toDisplayWord } from '../../engine/letters'
 import type { CheckResult } from '../../engine/rules'
 import { tileFor } from '../../engine/tiles'
 import type { Premium } from '../../engine/types'
@@ -141,14 +140,13 @@ function Figure({ caption, children }: { caption: ReactNode; children: ReactNode
  * A row of real tiles, each showing its true point value from the game's letter table.
  *
  * @param props.letters Letters to show, in reading order.
- * @param props.finalLast Draw the last letter in its final form, as at the end of a word.
  */
-function TileRow({ letters, finalLast = false }: { letters: string; finalLast?: boolean }) {
+function TileRow({ letters }: { letters: string }) {
   const list = Array.from(letters)
   return (
     <div className="howto__tiles">
       {list.map((letter, i) => (
-        <TileView key={i} tile={tileFor(letter, i)} final={finalLast && i === list.length - 1} />
+        <TileView key={i} tile={tileFor(letter, i)} />
       ))}
     </div>
   )
@@ -161,7 +159,7 @@ function TileRow({ letters, finalLast = false }: { letters: string; finalLast?: 
  */
 function Verdict({ check }: { check: CheckResult }) {
   if (!check.ok) return <span className="text-bad">✗ {check.reason}</span>
-  const words = check.resolution.words.map((w) => `${toDisplayWord(w.text)} (${w.score})`).join(' · ')
+  const words = check.resolution.words.map((w) => `${w.text} (${w.score})`).join(' · ')
   return (
     <span className="text-good">
       ✓ {words}
@@ -232,11 +230,11 @@ export function HowToPlayScreen() {
             <TileRow letters="יואבשכסגצ" />
           </Figure>
           <p>
-            <strong>אותיות סופיות</strong> (ך ם ן ף ץ) הן אותה אות כמו כ מ נ פ צ. אין להן אריחים משלהן: המשחק מציג
-            אוטומטית את הצורה הסופית כשהאות בסוף מילה.
+            <strong>אותיות סופיות</strong> (ך ם ן ף ץ) הן אותה אות כמו כ מ נ פ צ. אין להן אריחים משלהן, והמשחק אף פעם
+            לא מציג אותן: האות תמיד נראית בצורתה הרגילה, גם בסוף מילה, והמילון מזהה את המילה בכל מקרה.
           </p>
-          <Figure caption="האות מ בסוף המילה מוצגת ם. זה אותו אריח.">
-            <TileRow letters="שלומ" finalLast />
+          <Figure caption="האות מ בסוף המילה נשארת מ. המשחק מתייחס אליה כאל אותה אות.">
+            <TileRow letters="שלומ" />
           </Figure>
         </Section>
 

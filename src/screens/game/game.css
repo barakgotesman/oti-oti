@@ -8,10 +8,9 @@
   .game {
     /*
      * The board gets all the height left under the slim top bar, or the width left between the side panels.
-     * The board is 10 cells plus a thin ring (2 x 0.66 cell) for the pedestals, hence 11.32 cells across.
+     * The board is the 10-cell core plus a full-size ring of squares for the bonus pedestals, 12 cells across.
      */
-    --ring: 0.66;
-    --cell: clamp(16px, min(calc((100dvh - 118px) / 11.4), calc((100vw - 470px) / 11.4)), 100px);
+    --cell: clamp(16px, min(calc((100dvh - 118px) / 12.1), calc((100vw - 470px) / 12.1)), 100px);
     display: flex;
     flex-direction: column;
     gap: 6px;

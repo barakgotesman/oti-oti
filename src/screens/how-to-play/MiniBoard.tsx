@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
-import { GRID_SIZE, isPedestal, isPlayable, premiumAt } from '../../engine/constants'
-import { cellKey, finalLetterCells, inBounds } from '../../engine/grid'
+import { isPedestal, isPlayable, premiumAt } from '../../engine/constants'
+import { cellKey } from '../../engine/grid'
 import type { Board, BoardLayout, Placement, Tile } from '../../engine/types'
 import { PixelIcon } from '../../ui/PixelIcon'
 import { TileView, type TileTone } from '../../ui/Tile'
@@ -27,9 +27,6 @@ interface MiniBoardProps {
   label: string
 }
 
-/** Width of the outer ring that holds the bonus pedestals, relative to a normal square (as on the real board). */
-const RING = 0.66
-
 /**
  * A small, non-interactive window onto a board, drawn with the same tiles, squares and bonus icons as the
  * real game screen. The how-to-play screen uses it so its examples look exactly like play.
@@ -49,17 +46,11 @@ export function MiniBoard({
   label,
 }: MiniBoardProps) {
   const pendingByCell = new Map(pending.map((p) => [cellKey(p.row, p.col), p]))
-  const finals = finalLetterCells(
-    (row, col) => inBounds(row, col) && (board[row][col] !== null || pendingByCell.has(cellKey(row, col))),
-  )
 
-  /** Outer-ring rows and columns are thinner than the core's, so a pedestal pokes out like on the real board. */
-  const track = (index: number): string => (index === 0 || index === GRID_SIZE - 1 ? 'calc(var(--cell) * var(--ring))' : 'var(--cell)')
   const style = {
     '--cell': `${size}px`,
-    '--ring': RING,
-    gridTemplateRows: Array.from({ length: rows }, (_, i) => track(top + i)).join(' '),
-    gridTemplateColumns: Array.from({ length: cols }, (_, i) => track(left + i)).join(' '),
+    gridTemplateRows: `repeat(${rows}, var(--cell))`,
+    gridTemplateColumns: `repeat(${cols}, var(--cell))`,
   } as CSSProperties
 
   return (
@@ -78,14 +69,12 @@ export function MiniBoard({
             {placed ? (
               <TileView
                 tile={placed.tile}
-                final={finals.has(key)}
                 tone={placed.owner === 0 ? 'silver' : 'bot'}
                 className={hot?.has(key) ? 'tile--hot' : ''}
               />
             ) : resting ? (
               <TileView
                 tile={resting.tile}
-                final={finals.has(key)}
                 tone={pendingTone?.(resting.tile) ?? 'rack'}
                 className={`tile--pending ${pendingOk ? 'tile--pending-ok' : ''}`}
               />

@@ -148,7 +148,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tile--drop,
-  .tile--locked,
+  .cell__lock,
   .cell--fired::after,
   .score-pop,
   .tile--hot,

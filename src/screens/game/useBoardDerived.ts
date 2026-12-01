@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { Dictionary } from '../../dictionary'
-import { cellKey, finalLetterCells, inBounds, stealableWords, wordCells } from '../../engine/grid'
+import { cellKey, stealableWords, wordCells } from '../../engine/grid'
 import { previewMove } from '../../engine/preview'
 import type { Board, GameState, Lock, Placement, Tile, WordRef } from '../../engine/types'
 import { HUMAN, handTiles, visibleBoard, type Lift } from '../../store/gameStore'
@@ -15,7 +15,6 @@ export interface BoardDerived {
   tray: readonly Tile[]
   liftedIds: ReadonlySet<number>
   myTurn: boolean
-  finalCells: ReadonlySet<string>
   /** Cell key -> the bot word it belongs to, for every word the player may steal right now. */
   stealable: ReadonlyMap<string, WordRef>
   /** Cell key -> the active lock on that tile. */
@@ -44,11 +43,6 @@ export function useBoardDerived(
   const tray = hand.filter((t) => !pendingIds.has(t.id))
   const liftedIds = new Set(lift?.tiles.map((t) => t.id) ?? [])
   const myTurn = game.turn === HUMAN && game.status === 'playing'
-  const pendingCells = new Set(pending.map((p) => cellKey(p.row, p.col)))
-
-  const finalCells = finalLetterCells(
-    (row, col) => inBounds(row, col) && (board[row][col] !== null || pendingCells.has(cellKey(row, col))),
-  )
 
   const stealable = new Map<string, WordRef>()
   if (myTurn && lift === null && pending.length === 0) {
@@ -59,5 +53,5 @@ export function useBoardDerived(
 
   const locks = new Map(game.locks.map((l) => [cellKey(l.row, l.col), l]))
 
-  return { preview, board, hand, tray, liftedIds, myTurn, finalCells, stealable, locks }
+  return { preview, board, hand, tray, liftedIds, myTurn, stealable, locks }
 }
