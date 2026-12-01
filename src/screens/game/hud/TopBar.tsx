@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { BagGate } from './BagGate'
 import { GameClock } from './GameClock'
 import { Led } from './Led'
 import { PotGate } from './PotGate'
@@ -6,6 +7,8 @@ import { PotGate } from './PotGate'
 interface TopBarProps {
   pot: number
   moves: number
+  /** Tiles left in the shared draw bag (בשקית). */
+  bagCount: number
   startedAt: number
   endedAt: number | null
   muted: boolean
@@ -20,7 +23,7 @@ interface TopBarProps {
 }
 
 /**
- * The top strip, laid out like the original: pot gate, action buttons, then the clock and move counter.
+ * The top strip, laid out like the original: pot gate, action buttons, then the clock and move counter. The pot and the tile bag sit together on the right.
  * "סיום משחק" asks for a second click before it ends the game.
  */
 export function TopBar(props: TopBarProps) {
@@ -33,7 +36,10 @@ export function TopBar(props: TopBarProps) {
 
   return (
     <header className="topbar">
-      <PotGate pot={props.pot} />
+      <div className="topbar__stash">
+        <PotGate pot={props.pot} />
+        <BagGate count={props.bagCount} />
+      </div>
 
       <nav className="topbar__buttons" aria-label="פעולות משחק">
         <button className="btn btn--ui" onClick={props.onMenu}>

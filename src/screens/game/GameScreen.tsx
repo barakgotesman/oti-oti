@@ -143,6 +143,7 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
         <TopBar
           pot={game.pot}
           moves={game.turnNumber - 1}
+          bagCount={game.bag.length}
           startedAt={store.startedAt}
           endedAt={store.endedAt}
           muted={muted}
@@ -202,7 +203,6 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
             mood={botMood}
             thinking={store.botThinking}
             rackCount={bot.rack.length}
-            bagCount={game.bag.length}
             locksLeft={bot.locksLeft}
           />
         </div>
