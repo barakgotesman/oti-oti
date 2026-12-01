@@ -301,7 +301,18 @@
     position: absolute;
     left: 2vw;
     top: calc((100% - var(--strip-h)) / 2);
-    transform: translateY(-50%) rotate(-12deg);
+    /* Tilted board: translateZ(0) and will-change give it its own graphics layer, so the browser filters the
+       rotated edges (smooth) instead of drawing them as stair-steps. */
+    transform: translateY(-50%) rotate(-12deg) translateZ(0);
+    will-change: transform;
+    backface-visibility: hidden;
     pointer-events: none;
+  }
+  /* The bonus icons are crisp pixel art when upright, which looks jagged once tilted: let them anti-alias here. */
+  .menu__art .pixel-icon {
+    shape-rendering: geometricPrecision;
+  }
+  .menu__art .cell__icon {
+    image-rendering: auto;
   }
 }
