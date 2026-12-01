@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAudioStore, useSfx } from '../../audio/sfx'
-import { DIFFICULTY_HINTS, DIFFICULTY_LABELS, type Difficulty } from '../../bot/config'
 import { useGameStore } from '../../store/gameStore'
+import type { GameSetup } from '../../store/setup'
 import { CreditsDialog, SOURCE_URL } from '../../ui/CreditsDialog'
 import { BigLogo } from './BigLogo'
+import { PlayerSetupDialog } from './PlayerSetupDialog'
 import { TitleBoard } from './TitleBoard'
 import './menu.css'
 
 /**
- * The title screen (`/`): logo, bottom strip of keys, difficulty choice and the credits dialog.
+ * The title screen (`/`): logo, bottom strip of keys, the player setup dialog and the credits dialog.
  */
 export function MainMenuScreen() {
   const store = useGameStore()
@@ -21,26 +22,14 @@ export function MainMenuScreen() {
   const ready = store.dict !== null
   const inProgress = store.game !== null && store.game.status === 'playing'
 
-  // Clicking "new game" reveals the difficulty buttons; choosing one starts the game with that level.
-  const [choosing, setChoosing] = useState(false)
-  const startWith = (level: Difficulty) => {
-    store.setDifficulty(level)
+  // Clicking "new game" opens the player setup (who plays each seat); "התחל" starts the game with it.
+  const [settingUp, setSettingUp] = useState(false)
+  const startWith = (setup: GameSetup) => {
     play('play')
-    store.startGame()
+    store.startGame(setup)
     navigate('/game')
-    setChoosing(false)
+    setSettingUp(false)
   }
-  const dialogOpen = showCredits
-  useEffect(() => {
-    if (!choosing || dialogOpen) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      setChoosing(false)
-      primaryRef.current?.focus()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [choosing, dialogOpen])
 
   // Keyboard-first: the main action is focused, so Enter starts (or resumes) the game.
   const primaryRef = useRef<HTMLButtonElement>(null)
@@ -77,24 +66,6 @@ export function MainMenuScreen() {
 
       {/* Like the original title screen: one row of chunky red keys along the bottom of the screen. */}
       <nav className="menu__strip" aria-label="תפריט ראשי">
-        {choosing && (
-          <div className="menu__levels" role="group" aria-label="בחר רמת קושי כדי להתחיל">
-            <p className="menu__levels-hint">בחר רמת קושי כדי להתחיל · Esc לביטול</p>
-            <div className="menu__levels-row">
-              {(Object.keys(DIFFICULTY_LABELS) as Difficulty[]).map((level) => (
-                <button
-                  key={level}
-                  autoFocus={store.difficulty === level}
-                  title={DIFFICULTY_HINTS[level]}
-                  className={`menu__key ${store.difficulty === level ? 'menu__key--primary' : ''}`}
-                  onClick={() => startWith(level)}
-                >
-                  {DIFFICULTY_LABELS[level]}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
         <div className="menu__keys">
           {inProgress && (
             <button
@@ -108,15 +79,15 @@ export function MainMenuScreen() {
               המשך משחק
             </button>
           )}
-          {/* "New game" opens the difficulty choice above the row; picking a level starts the game. */}
+          {/* "New game" opens the player setup dialog. */}
           <button
             ref={inProgress ? undefined : primaryRef}
             className={`menu__key ${inProgress ? '' : 'menu__key--primary'}`}
             disabled={!ready}
-            aria-expanded={choosing}
+            aria-haspopup="dialog"
             onClick={() => {
               play('turn')
-              setChoosing((open) => !open)
+              setSettingUp(true)
             }}
           >
             {!ready ? 'טוען מילון…' : 'משחק חדש'}
@@ -130,6 +101,7 @@ export function MainMenuScreen() {
         </div>
       </nav>
 
+      {settingUp && <PlayerSetupDialog initial={store.setup} onStart={startWith} onClose={() => setSettingUp(false)} />}
       {showCredits && <CreditsDialog onClose={() => setShowCredits(false)} />}
     </main>
   )

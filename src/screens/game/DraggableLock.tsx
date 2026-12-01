@@ -3,6 +3,8 @@ import type { LockValue } from '../../engine/types'
 import { LockIcon } from '../../ui/LockIcon'
 
 interface DraggableLockProps {
+  /** Whose hand the lock is in, so two players' locks never share a drag id. */
+  seat: number
   /** Position in the player's hand; two locks can share a value, so the index keeps their ids apart. */
   index: number
   value: LockValue
@@ -16,9 +18,9 @@ interface DraggableLockProps {
  * A lock in the player's hand. It is dragged onto an empty board square like a letter tile (or clicked,
  * then the square clicked) and fades while its drag overlay is showing.
  */
-export function DraggableLock({ index, value, disabled, selected, onClick }: DraggableLockProps) {
+export function DraggableLock({ seat, index, value, disabled, selected, onClick }: DraggableLockProps) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: `lock-${index}`,
+    id: `lock-${seat}-${index}`,
     data: { lockValue: value },
     disabled,
   })

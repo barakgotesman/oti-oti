@@ -1,6 +1,6 @@
 import { DISTRIBUTION } from '../../../engine/tiles'
 import type { BaseLetter } from '../../../engine/types'
-import { Modal } from './Modal'
+import { Modal } from '../../../ui/Modal'
 
 /**
  * "טבלת אותיות": every letter with its point value and how many copies the bag holds.

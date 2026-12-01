@@ -11,11 +11,13 @@ import {
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { useAudioStore, useSfx } from '../../audio/sfx'
+import { DIFFICULTY_LABELS } from '../../bot/config'
 import type { Dictionary } from '../../dictionary'
 import { RACK_SIZE } from '../../engine/constants'
 import { cellKey } from '../../engine/grid'
-import type { GameState, LockValue, Tile } from '../../engine/types'
-import { BOT, HUMAN, useGameStore } from '../../store/gameStore'
+import type { GameState, LockValue, PlayerId, Tile } from '../../engine/types'
+import { useGameStore } from '../../store/gameStore'
+import { humanCount } from '../../store/setup'
 import { CreditsDialog } from '../../ui/CreditsDialog'
 import { LockIcon } from '../../ui/LockIcon'
 import { TileView } from '../../ui/Tile'
@@ -33,6 +35,9 @@ import { useAfterTurn } from './useAfterTurn'
 import { useBotMood } from './useBotMood'
 import { useGameEffects } from './useGameEffects'
 import './game.css'
+
+/** Stands in for the lifted tiles of a seat that is not the one to move. */
+const NO_TILES: ReadonlySet<number> = new Set()
 
 /**
  * The game board screen (`/game`): drag-and-drop play, the bot's turns, sounds and dialogs.
@@ -53,7 +58,7 @@ interface GameLayoutProps {
 }
 
 /**
- * The laid-out game: top bar, both player panels, the board, dialogs and the drag overlay.
+ * The laid-out game: top bar, a panel for each seat (a person with a rack, or a bot), the board, dialogs and the drag overlay.
  *
  * @param props.shaking True briefly after a rejected move, to shake the rack.
  */
@@ -70,16 +75,18 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
   const [draggingLock, setDraggingLock] = useState<{ value: LockValue; size: number } | null>(null)
   const [dialog, setDialog] = useState<'letters' | 'info' | 'credits' | null>(null)
 
+  const { setup } = store
   const { preview, board, hand, tray, liftedIds, myTurn, stealable, locks } = useBoardDerived(
     game,
     dict,
     pending,
     lift,
+    setup,
   )
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
 
-  const me = game.players[HUMAN]
-  const bot = game.players[BOT]
+  const names = [game.players[0].name, game.players[1].name] as const
+  const bothBots = humanCount(setup) === 0
 
   const toKeys = (cells: readonly { row: number; col: number }[] | undefined) =>
     new Set((cells ?? []).map((c) => cellKey(c.row, c.col)))
@@ -108,7 +115,7 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
     const tileId = event.active.data.current?.tileId as number | undefined
     const over = event.over
     if (tileId === undefined || over === null) return
-    if (over.id === 'tray') {
+    if (String(over.id).startsWith('tray')) {
       store.unplaceTile(tileId)
       return
     }
@@ -121,9 +128,63 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
     else if (store.clickCell(row, col)) play('snap')
   }
 
-  // The cat is the bot's face: it reacts to what just happened, then settles back down.
-  const botMood = useBotMood(lastEvent, store.botThinking)
+  // Each cat is a bot's face: it reacts to what just happened, then settles back down.
+  const mood0 = useBotMood(lastEvent, store.botThinking && game.turn === 0, 0)
+  const mood1 = useBotMood(lastEvent, store.botThinking && game.turn === 1, 1)
   const afterTurn = useAfterTurn(lastEvent)
+
+  /**
+   * One seat's side panel: a bot gets the cat with its face-down rack, a person gets their rack, which is
+   * live (draggable, with the end-turn buttons) only while it is their turn.
+   */
+  const seatPanel = (seat: PlayerId) => {
+    const player = game.players[seat]
+    const title = `${seat === 0 ? 'שחקן א׳' : 'שחקן ב׳'} · ${player.name}`
+    const active = game.status === 'playing' && game.turn === seat
+    const seatSetup = setup[seat]
+    if (seatSetup.kind === 'bot') {
+      return (
+        <BotPanel
+          title={title}
+          name={player.name}
+          level={DIFFICULTY_LABELS[seatSetup.difficulty]}
+          score={player.score}
+          active={active}
+          mood={seat === 0 ? mood0 : mood1}
+          altColor={bothBots && seat === 1}
+          thinking={store.botThinking && game.turn === seat}
+          thinkStart={store.botThinkStart}
+          thinkMs={store.botThinkMs}
+          onHurry={store.hurryBot}
+          rackCount={player.rack.length}
+          locksLeft={player.locksLeft}
+        />
+      )
+    }
+    return (
+      <PlayerPanel title={title} score={player.score} active={active} wide>
+        <Rack
+          seat={seat}
+          waitText={`התור של ${game.players[game.turn].name}…`}
+          tiles={active ? tray : player.rack}
+          liftedIds={active ? liftedIds : NO_TILES}
+          selectedTileId={active ? store.selectedTileId : null}
+          preview={preview}
+          stealing={active && lift !== null}
+          myTurn={active}
+          hasPending={active && pending.length > 0}
+          shaking={shaking && active}
+          locksLeft={player.locksLeft}
+          lockValue={active ? store.lockValue : null}
+          onSelect={store.selectTile}
+          onSubmit={store.submit}
+          onRecall={store.recall}
+          onPass={store.pass}
+          onSelectLock={store.selectLock}
+        />
+      </PlayerPanel>
+    )
+  }
 
   return (
     <DndContext
@@ -154,27 +215,9 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
           onEndGame={store.endGame}
         />
 
-        {/* Like the original: your panel (with your tiles) on the right, the bot's on the left, the board in the middle. */}
+        {/* Like the original: the first player's panel on the right, the second player's on the left, the board in the middle. */}
         <div className="game__body">
-          <PlayerPanel title="שחקן א׳ · אתה" score={me.score} active={myTurn} wide>
-            <Rack
-              tiles={tray}
-              liftedIds={liftedIds}
-              selectedTileId={store.selectedTileId}
-              preview={preview}
-              stealing={lift !== null}
-              myTurn={myTurn}
-              hasPending={pending.length > 0}
-              shaking={shaking}
-              locksLeft={me.locksLeft}
-              lockValue={store.lockValue}
-              onSelect={store.selectTile}
-              onSubmit={store.submit}
-              onRecall={store.recall}
-              onPass={store.pass}
-              onSelectLock={store.selectLock}
-            />
-          </PlayerPanel>
+          {seatPanel(0)}
 
           <section className="game__center">
             <Board
@@ -193,19 +236,9 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
             />
           </section>
 
-          <BotPanel
-            score={bot.score}
-            active={!myTurn && game.status === 'playing'}
-            mood={botMood}
-            thinking={store.botThinking}
-            thinkStart={store.botThinkStart}
-            thinkMs={store.botThinkMs}
-            onHurry={store.hurryBot}
-            rackCount={bot.rack.length}
-            locksLeft={bot.locksLeft}
-          />
+          {seatPanel(1)}
           {afterTurn.event !== null && game.status === 'playing' && (
-            <AfterTurnDialog event={afterTurn.event} onContinue={afterTurn.dismiss} />
+            <AfterTurnDialog event={afterTurn.event} setup={setup} onContinue={afterTurn.dismiss} />
           )}
         </div>
       </main>
@@ -214,6 +247,7 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
       {dialog === 'info' && (
         <InfoDialog
           log={game.log}
+          names={names}
           onClose={() => setDialog(null)}
           onCredits={() => setDialog('credits')}
           onHowTo={() => {
@@ -243,7 +277,7 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
       </DragOverlay>
 
       {game.status === 'over' && (
-        <GameOverDialog game={game} onNewGame={store.newGame} onMenu={() => navigate('/')} />
+        <GameOverDialog game={game} setup={setup} onNewGame={store.rematch} onMenu={() => navigate('/')} />
       )}
     </DndContext>
   )

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { JINGLE_MS, useAudioStore, useSfx } from '../../audio/sfx'
-import { BOT, useGameStore } from '../../store/gameStore'
+import { useGameStore } from '../../store/gameStore'
+import { isHuman } from '../../store/setup'
 import { celebratesPlayer } from './afterTurn'
 
 const HELP_SEEN_KEY = 'oti-oti:help-seen'
@@ -17,7 +18,7 @@ const STEAL_SOUND_MS = 1200
  * @returns `shaking`, true for a moment after a rejected move so the rack can shake.
  */
 export function useGameEffects(): { shaking: boolean } {
-  const { game, lastEvent, rejectCount, runBotTurn } = useGameStore()
+  const { game, setup, lastEvent, rejectCount, runBotTurn } = useGameStore()
   const play = useSfx()
   const holdMusic = useAudioStore((s) => s.holdMusic)
   const navigate = useNavigate()
@@ -39,7 +40,7 @@ export function useGameEffects(): { shaking: boolean } {
   const turn = game?.turn
   const status = game?.status
   useEffect(() => {
-    if (status === 'playing' && turn === BOT) {
+    if (status === 'playing' && turn !== undefined && !isHuman(setup, turn)) {
       play('turn')
       void runBotTurn()
     }
@@ -58,12 +59,12 @@ export function useGameEffects(): { shaking: boolean } {
     if (lastEvent.potWon > 0) setTimeout(() => play('pot'), 250)
     else if (lastEvent.premiumCells.length > 0) setTimeout(() => play('chime'), 150)
     // The player scored: after the usual move sound, a happy jingle with the soundtrack paused around it.
-    if (celebratesPlayer(lastEvent) && useGameStore.getState().game?.status === 'playing') {
+    if (celebratesPlayer(lastEvent, setup) && useGameStore.getState().game?.status === 'playing') {
       const wait = lastEvent.kind === 'steal' ? STEAL_SOUND_MS : MOVE_SOUND_MS
       holdMusic(wait + JINGLE_MS)
       setTimeout(() => play('happy'), wait)
     }
-  }, [lastEvent, play, holdMusic])
+  }, [lastEvent, play, holdMusic, setup])
 
   useEffect(() => {
     if (rejectCount === 0) return

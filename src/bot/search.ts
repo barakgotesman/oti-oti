@@ -229,6 +229,7 @@ function lockTargetScore(state: GameState, row: number, col: number): number {
 export function findLock(state: GameState, config: BotDifficultyConfig, rng: Rng): Move | null {
   const me = state.players[state.turn]
   if (me.locksLeft.length === 0) return null
+  if (isBoardEmpty(state.board)) return null // locks wait until the first word is down
   const candidates: { row: number; col: number; score: number }[] = []
   for (let row = 0; row < GRID_SIZE; row++) {
     for (let col = 0; col < GRID_SIZE; col++) {

@@ -3,10 +3,12 @@ import { SOURCE_URL } from '../../../ui/CreditsDialog'
 import { PixelIcon } from '../../../ui/PixelIcon'
 import { LEGEND } from '../../../ui/premiums'
 import { describeEvent } from '../describeEvent'
-import { Modal } from './Modal'
+import { Modal } from '../../../ui/Modal'
 
 interface InfoDialogProps {
   log: readonly GameEvent[]
+  /** The two players' display names, in seat order. */
+  names: readonly [string, string]
   onCredits: () => void
   /** Opens the full how-to-play screen. */
   onHowTo: () => void
@@ -17,9 +19,10 @@ interface InfoDialogProps {
  * "מקרא ויומן": what each bonus square does, how stealing works, and the full move log.
  *
  * @param props.log Every move played so far, oldest first.
+ * @param props.names The two players' names, for the log.
  * @param props.onCredits Opens the credits dialog.
  */
-export function InfoDialog({ log, onCredits, onHowTo, onClose }: InfoDialogProps) {
+export function InfoDialog({ log, names, onCredits, onHowTo, onClose }: InfoDialogProps) {
   const recent = [...log].reverse()
   return (
     <Modal title="מקרא ויומן" onClose={onClose}>
@@ -33,7 +36,7 @@ export function InfoDialog({ log, onCredits, onHowTo, onClose }: InfoDialogProps
         ))}
       </div>
       <p className="mt-3 text-sm text-white/70">
-        גניבה: לחץ על מילה מחתולי שמהבהבת באדום. אותיותיה יעלו אליך. הוסף אות מהמחסן, סדר מחדש ושים בכל מקום חוקי.
+        גניבה: לחץ על מילה של היריב שמהבהבת באדום. אותיותיה יעלו אליך. הוסף אות מהמחסן, סדר מחדש ושים בכל מקום חוקי.
       </p>
       <p className="mt-2 text-sm text-white/70">
         מנעול: גרור מנעול מהמחסן למשבצת ריקה. זה עולה תור, ואי אפשר להניח אות על המשבצת הנעולה עד שהספירה נגמרת.
@@ -52,7 +55,7 @@ export function InfoDialog({ log, onCredits, onHowTo, onClose }: InfoDialogProps
               key={event.turnNumber}
               className={`log-item ${event.kind === 'steal' ? 'font-bold text-[#ff8a8a]' : event.player === 0 ? 'text-gold' : ''}`}
             >
-              {describeEvent(event)}
+              {describeEvent(event, names)}
             </li>
           ))}
         </ul>

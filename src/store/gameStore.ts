@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { DIFFICULTIES, type BotDifficultyConfig, type Difficulty } from '../bot/config'
+import type { Difficulty } from '../bot/config'
 import { decideBotMove, planBotTurn } from '../bot/search'
 import { thinkDuration } from '../bot/thinking'
 import type { Dictionary } from '../dictionary'
@@ -10,9 +10,7 @@ import { mulberry32, type Rng } from '../engine/rng'
 import { applyMove, createGame } from '../engine/rules'
 import type { Board, GameEvent, GameState, LockValue, Move, Placement, Tile, WordRef } from '../engine/types'
 import { deserializeGame, serializeGame, type SavedGame } from './persistence'
-
-export const HUMAN = 0
-export const BOT = 1
+import { botConfigFor, defaultSetup, isHuman, sanitizeSetup, seatNames, type GameSetup } from './setup'
 
 /** A stolen word that has been lifted off the board; its tiles must all be laid down again. */
 export interface Lift {
@@ -24,8 +22,8 @@ interface GameStore {
   dict: Dictionary | null
   loadError: string | null
   game: GameState | null
-  difficulty: Difficulty
-  botConfig: BotDifficultyConfig
+  /** Who plays each seat (human with a name, or a bot with a difficulty). */
+  setup: GameSetup
   /** Tiles resting on the board that have not been submitted yet. */
   pending: readonly Placement[]
   lift: Lift | null
@@ -49,12 +47,12 @@ interface GameStore {
   endedAt: number | null
 
   init: () => Promise<void>
-  newGame: () => void
+  /** Starts the same setup again (the "new game" button of the game-over dialog). */
+  rematch: () => void
   /** Ends the game right now (the "סיום משחק" button); the higher score wins. */
   endGame: () => void
-  /** Starts a fresh game; the caller navigates to the game route. */
-  startGame: () => void
-  setDifficulty: (difficulty: Difficulty) => void
+  /** Starts a fresh game with this setup (and remembers it); the caller navigates to the game route. */
+  startGame: (setup: GameSetup) => void
   selectTile: (tileId: number | null) => void
   placeTile: (tileId: number, row: number, col: number) => boolean
   clickCell: (row: number, col: number) => boolean
@@ -69,23 +67,44 @@ interface GameStore {
   /** Spends the player's turn locking this empty square, with the dragged lock or else the selected one. */
   placeLock: (row: number, col: number, value?: LockValue) => boolean
   runBotTurn: () => Promise<void>
-  /** Makes the bot decide right now with the few ideas it has had time for. */
+  /** Makes the bot whose turn it is decide right now with the few ideas it has had time for. */
   hurryBot: () => void
 }
 
-const DIFFICULTY_KEY = 'oti-oti:difficulty'
+const SETUP_KEY = 'oti-oti:setup'
+/** The key older versions used to remember the cat's difficulty; read once as the default for the new setup. */
+const OLD_DIFFICULTY_KEY = 'oti-oti:difficulty'
 
 /**
- * The difficulty the player picked last time, or "medium" on the first visit or if storage is unavailable.
+ * The setup the player used last time. Falls back to themself against a cat of the difficulty older versions
+ * remembered (medium by default), also when storage is unavailable.
  */
-function readDifficulty(): Difficulty {
+function readSetup(): GameSetup {
   try {
-    const saved = window.localStorage.getItem(DIFFICULTY_KEY)
-    if (saved === 'easy' || saved === 'medium' || saved === 'hard') return saved
+    const raw = window.localStorage.getItem(SETUP_KEY)
+    if (raw !== null) {
+      const saved = sanitizeSetup(JSON.parse(raw))
+      if (saved !== null) return saved
+    }
+    const old = window.localStorage.getItem(OLD_DIFFICULTY_KEY)
+    if (old === 'easy' || old === 'medium' || old === 'hard') return defaultSetup(old as Difficulty)
   } catch {
-    // Storage blocked: fall back to the default.
+    // Storage blocked or corrupt: fall back to the default.
   }
-  return 'medium'
+  return defaultSetup()
+}
+
+/**
+ * Remembers the setup for the next visit. Storage failures are ignored.
+ *
+ * @param setup What the player just started a game with.
+ */
+function rememberSetup(setup: GameSetup): void {
+  try {
+    window.localStorage.setItem(SETUP_KEY, JSON.stringify(setup))
+  } catch {
+    // The choice just won't be remembered.
+  }
 }
 
 const SAVE_KEY = 'oti-oti:save'
@@ -95,13 +114,13 @@ const SAVE_KEY = 'oti-oti:save'
  * Storage failures are ignored: the game just won't survive a refresh.
  *
  * @param game The state to remember.
- * @param difficulty The bot difficulty it is being played at.
+ * @param setup Who is playing each seat.
  * @param startedAt When the game began (ms since epoch), for the clock.
  */
-function persistGame(game: GameState, difficulty: Difficulty, startedAt: number): void {
+function persistGame(game: GameState, setup: GameSetup, startedAt: number): void {
   try {
     if (game.status === 'over') window.localStorage.removeItem(SAVE_KEY)
-    else window.localStorage.setItem(SAVE_KEY, serializeGame({ game, difficulty, startedAt }))
+    else window.localStorage.setItem(SAVE_KEY, serializeGame({ game, setup, startedAt }))
   } catch {
     // Storage blocked or full: carry on without saving.
   }
@@ -138,15 +157,16 @@ export function visibleBoard(game: GameState, lift: Lift | null): Board {
   return lift === null ? game.board : clearCells(game.board, wordCells(lift.victim))
 }
 
-/** Tiles the human can currently lay: the rack plus any lifted stolen tiles. */
+/** Tiles the player to move can currently lay: their rack plus any lifted stolen tiles. */
 export function handTiles(game: GameState, lift: Lift | null): readonly Tile[] {
-  return [...game.players[HUMAN].rack, ...(lift?.tiles ?? [])]
+  return [...game.players[game.turn].rack, ...(lift?.tiles ?? [])]
 }
 
 export const useGameStore = create<GameStore>((set, get) => {
+  /** Whether a person (not a bot) is to move, i.e. the board and the controls are live. */
   const isMyTurn = (): boolean => {
-    const { game } = get()
-    return game !== null && game.status === 'playing' && game.turn === HUMAN
+    const { game, setup } = get()
+    return game !== null && game.status === 'playing' && isHuman(setup, game.turn)
   }
 
   const send = (move: Move): boolean => {
@@ -158,7 +178,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       return false
     }
     set({ game: result.state, lastEvent: result.event, ...idle })
-    persistGame(result.state, get().difficulty, get().startedAt)
+    persistGame(result.state, get().setup, get().startedAt)
     return true
   }
 
@@ -166,8 +186,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     dict: null,
     loadError: null,
     game: null,
-    difficulty: readDifficulty(),
-    botConfig: DIFFICULTIES[readDifficulty()],
+    setup: readSetup(),
     lastEvent: null,
     botThinking: false,
     botThinkStart: null,
@@ -189,8 +208,7 @@ export const useGameStore = create<GameStore>((set, get) => {
             dict,
             game: saved.game,
             startedAt: saved.startedAt,
-            difficulty: saved.difficulty,
-            botConfig: DIFFICULTIES[saved.difficulty],
+            setup: saved.setup,
           })
         } else {
           set({ dict })
@@ -200,14 +218,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       }
     },
 
-    newGame: () => {
-      epoch++
-      const game = createGame(newRng())
-      const startedAt = Date.now()
-      wakeBot?.()
-      set({ game, lastEvent: null, botThinking: false, botThinkStart: null, startedAt, endedAt: null, ...idle })
-      persistGame(game, get().difficulty, startedAt)
-    },
+    rematch: () => get().startGame(get().setup),
 
     endGame: () => {
       const { game } = get()
@@ -216,20 +227,17 @@ export const useGameStore = create<GameStore>((set, get) => {
       const over: GameState = { ...game, status: 'over' }
       wakeBot?.()
       set({ game: over, botThinking: false, botThinkStart: null, endedAt: Date.now(), ...idle })
-      persistGame(over, get().difficulty, get().startedAt)
+      persistGame(over, get().setup, get().startedAt)
     },
 
-    startGame: () => {
-      get().newGame()
-    },
-
-    setDifficulty: (difficulty) => {
-      try {
-        window.localStorage.setItem(DIFFICULTY_KEY, difficulty)
-      } catch {
-        // The choice just won't be remembered.
-      }
-      set({ difficulty, botConfig: DIFFICULTIES[difficulty] })
+    startGame: (setup) => {
+      epoch++
+      const game = createGame(newRng(), seatNames(setup))
+      const startedAt = Date.now()
+      wakeBot?.()
+      rememberSetup(setup)
+      set({ setup, game, lastEvent: null, botThinking: false, botThinkStart: null, startedAt, endedAt: null, ...idle })
+      persistGame(game, setup, startedAt)
     },
 
     selectTile: (tileId) => set({ selectedTileId: get().selectedTileId === tileId ? null : tileId }),
@@ -300,7 +308,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         return
       }
       if (game === null || !isMyTurn() || pending.length > 0 || lift !== null) return
-      if (!game.players[HUMAN].locksLeft.includes(value)) return
+      if (!game.players[game.turn].locksLeft.includes(value)) return
       set({ lockValue: value, selectedTileId: null, message: null })
     },
 
@@ -316,9 +324,11 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     runBotTurn: async () => {
-      const { game, dict, botConfig, botThinking } = get()
+      const { game, dict, setup, botThinking } = get()
       if (game === null || dict === null || botThinking) return
-      if (game.status !== 'playing' || game.turn !== BOT) return
+      if (game.status !== 'playing') return
+      const botConfig = botConfigFor(setup, game.turn)
+      if (botConfig === null) return // a person is to move
 
       const startedIn = epoch
       const rng = newRng()
@@ -344,11 +354,13 @@ export const useGameStore = create<GameStore>((set, get) => {
       const elapsed = Math.min(botConfig.thinkingTimeMs, Date.now() - started)
       const current = get().game ?? game
       const move = decideBotMove(current, plan, botConfig, elapsed, rng)
-      const result = applyMove(current, move, dict, rng)
+      // Should a bot ever choose a move the rules refuse, it passes instead of leaving the game stuck.
+      let result = applyMove(current, move, dict, rng)
+      if (!result.ok) result = applyMove(current, { kind: 'pass' }, dict, rng)
       set({ botThinking: false, botThinkStart: null })
       if (result.ok) {
         set({ game: result.state, lastEvent: result.event })
-        persistGame(result.state, get().difficulty, get().startedAt)
+        persistGame(result.state, get().setup, get().startedAt)
       }
     },
   }

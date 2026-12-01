@@ -10,7 +10,7 @@
      * The board gets all the height left under the slim top bar, or the width left between the side panels.
      * The board is the 10-cell core plus a full-size ring of squares for the bonus pedestals, 12 cells across.
      */
-    --cell: clamp(16px, min(calc((100dvh - 118px) / 12.1), calc((100vw - 470px) / 12.1)), 100px);
+    --cell: clamp(16px, min(calc((100dvh - 118px) / 12.1), calc((100vw - 520px) / 12.1)), 100px);
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -27,7 +27,7 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: 224px minmax(0, 1fr) 176px;
+    grid-template-columns: 224px minmax(0, 1fr) 224px;
     gap: 10px;
     position: relative; /* the after-turn popup is positioned inside it */
   }
@@ -231,17 +231,17 @@
     --stage-a: #2f7fc4;
     --stage-b: #123e6e;
   }
-  .after--bot {
+  .after--left {
     --from: -24px;
-    left: 192px;
+    left: 240px;
   }
-  .after--bot.win {
+  .after--cat.win {
     --stripe-b: #d82020;
     --stage-a: #e8893a;
     --stage-b: #8a3a12;
   }
-  .after--human {
-    right: 236px;
+  .after--right {
+    right: 240px;
   }
   .after__body {
     display: flex;

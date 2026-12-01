@@ -1,17 +1,18 @@
 import { FULL_RACK_BONUS, RACK_SIZE, STEAL_BONUS } from '../../engine/constants'
 import type { GameEvent } from '../../engine/types'
-import { HUMAN } from '../../store/gameStore'
+import { isHuman, seatName, soleHuman, type GameSetup } from '../../store/setup'
 
 /** A turn worth at least this many points (or any steal or pot) makes the mover cheer. */
 const BIG_TURN_POINTS = 20
 
 /**
- * Whether a move deserves the happy jingle: the player scored points with a word (a play or a steal).
+ * Whether a move deserves the happy jingle: a person (not a bot) scored points with a word (a play or a steal).
  *
  * @param event The move that was just played.
+ * @param setup Who plays each seat.
  */
-export function celebratesPlayer(event: GameEvent): boolean {
-  return event.player === HUMAN && (event.kind === 'play' || event.kind === 'steal') && event.score > 0
+export function celebratesPlayer(event: GameEvent, setup: GameSetup): boolean {
+  return isHuman(setup, event.player) && (event.kind === 'play' || event.kind === 'steal') && event.score > 0
 }
 
 /** What the after-turn popup shows for one move. */
@@ -35,16 +36,19 @@ export interface TurnSummary {
 }
 
 /**
- * Turns a move into the texts of the after-turn popup, in second person for the player ("הנחת",
- * "קיבלת") and third person for the cat ("חתולי הניח", "חתולי קיבל"). Pure, so the wording is testable.
+ * Turns a move into the texts of the after-turn popup. A lone human is addressed in the second person
+ * ("הנחת", "קיבלת"); everyone else (a bot, or either player when two people play) is named in the third
+ * person ("חתולי הניח", "דני קיבל"). Pure, so the wording is testable.
  *
  * @param event The move that was just played.
+ * @param setup Who plays each seat, which decides the wording and the names.
  */
-export function summarizeTurn(event: GameEvent): TurnSummary {
-  const me = event.player === HUMAN
-  const verb = (mine: string, cat: string): string => (me ? mine : `חתולי ${cat}`)
-  const title = me ? 'התור שלך' : 'התור של חתולי'
-  const noPoints = me ? 'המהלך עלה לך תור, בלי נקודות.' : 'המהלך עלה לחתולי תור, בלי נקודות.'
+export function summarizeTurn(event: GameEvent, setup: GameSetup): TurnSummary {
+  const me = soleHuman(setup) === event.player
+  const name = seatName(setup, event.player)
+  const verb = (mine: string, other: string): string => (me ? mine : `${name} ${other}`)
+  const title = me ? 'התור שלך' : `התור של ${name}`
+  const noPoints = me ? 'המהלך עלה לך תור, בלי נקודות.' : `המהלך עלה ל${name} תור, בלי נקודות.`
 
   const notes: string[] = []
   const bonusNotes = (): void => {
@@ -53,7 +57,7 @@ export function summarizeTurn(event: GameEvent): TurnSummary {
     if (event.potWon > 0) notes.push(`${verb('לקחת', 'לקח')} את הקופה: +${event.potWon}`)
   }
   const earned = (points: number): string =>
-    me ? `קיבלת ${points} נקודות.` : `חתולי קיבל ${points} נקודות.`
+    me ? `קיבלת ${points} נקודות.` : `${name} קיבל ${points} נקודות.`
 
   switch (event.kind) {
     case 'play':
@@ -112,7 +116,7 @@ export function summarizeTurn(event: GameEvent): TurnSummary {
         extra: null,
         notes: [],
         points: null,
-        verdict: me ? 'בלי נקודות.' : 'חתולי לא קיבל נקודות.',
+        verdict: me ? 'בלי נקודות.' : `${name} לא קיבל נקודות.`,
         mood: 'sad',
       }
   }

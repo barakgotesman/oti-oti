@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useEscape } from '../../../ui/useEscape'
+import { useEscape } from './useEscape'
 
 interface ModalProps {
   title: string

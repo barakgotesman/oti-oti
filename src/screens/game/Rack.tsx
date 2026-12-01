@@ -1,10 +1,14 @@
 import { useDroppable } from '@dnd-kit/core'
 import type { Preview } from '../../engine/preview'
-import type { LockValue, Tile } from '../../engine/types'
+import type { LockValue, PlayerId, Tile } from '../../engine/types'
 import { DraggableTile } from '../../ui/Tile'
 import { DraggableLock } from './DraggableLock'
 
 interface RackProps {
+  /** The seat this rack belongs to (drag and drop ids are per seat). */
+  seat: PlayerId
+  /** Shown instead of move advice while it is the other player's turn, e.g. "התור של חתולי…". */
+  waitText: string
   tiles: readonly Tile[]
   /** Tiles that came off a stolen word, drawn in a different colour. */
   liftedIds: ReadonlySet<number>
@@ -32,13 +36,13 @@ interface RackProps {
  */
 export function Rack(props: RackProps) {
   const { preview, myTurn, stealing } = props
-  const { setNodeRef, isOver } = useDroppable({ id: 'tray' })
+  const { setNodeRef, isOver } = useDroppable({ id: `tray-${props.seat}` })
 
   const status = (() => {
     if (props.lockValue !== null) {
       return { text: `לחץ על משבצת ריקה כדי לנעול אותה ל־${props.lockValue} תורות. זה יעלה לך את התור`, tone: 'text-white/90' }
     }
-    if (!myTurn) return { text: 'התור של חתולי…', tone: 'text-white/70' }
+    if (!myTurn) return { text: props.waitText, tone: 'text-white/70' }
     if (preview.status === 'invalid') return { text: preview.reason, tone: 'text-bad' }
     if (preview.status === 'valid') {
       const words = preview.words.map((w) => `${w.text} (${w.score})`).join(' · ')
@@ -55,7 +59,7 @@ export function Rack(props: RackProps) {
 
   return (
     <div className="rack">
-      <div ref={setNodeRef} className={`tray ${isOver ? 'tray--over' : ''}`} aria-label="המחסן שלך">
+      <div ref={setNodeRef} className={`tray ${isOver ? 'tray--over' : ''}`} aria-label="המחסן">
         {props.tiles.map((tile) => (
           <DraggableTile
             key={tile.id}
@@ -75,10 +79,11 @@ export function Rack(props: RackProps) {
       <button className="btn btn--go rack__done" disabled={!myTurn || preview.status !== 'valid'} onClick={props.onSubmit}>
         {stealing ? 'גנוב וסיים תור' : 'סיים תור'}
       </button>
-      <div className="rack__locks" aria-label="המנעולים שלך">
+      <div className="rack__locks" aria-label="המנעולים">
         {props.locksLeft.map((value, i) => (
           <DraggableLock
             key={`${value}-${i}`}
+            seat={props.seat}
             index={i}
             value={value}
             disabled={!myTurn || props.hasPending || stealing}

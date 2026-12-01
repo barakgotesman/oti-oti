@@ -7,10 +7,6 @@
   0%, 100% { transform: translateY(0) rotate(-3deg); }
   50% { transform: translateY(-10px) rotate(3deg); }
 }
-@keyframes levels-in {
-  0% { opacity: 0; transform: translateX(14px); }
-  100% { opacity: 1; transform: translateX(0); }
-}
 @keyframes tile-jump {
   0% { transform: translateY(0) scale(1, 1); animation-timing-function: ease-out; }
   6% { transform: translateY(0) scale(1.08, 0.88); animation-timing-function: ease-out; }
@@ -136,6 +132,10 @@
   from { transform: translateX(var(--from)); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }
 }
+/* The second cat of a bot-vs-bot game is tinted so the two can be told apart. */
+.mascot--alt {
+  filter: hue-rotate(165deg) saturate(1.1);
+}
 @keyframes hot-blink {
   50% { outline-color: transparent; }
 }
@@ -170,7 +170,6 @@
   .mascot--thinking .mascot__thought circle,
   .tile--jump,
   .tile--hop,
-  .menu__levels,
   .menu__logo--animated .menu__mascot,
   .menu__logo--idle .menu__mascot,
   .loading-dots::after,

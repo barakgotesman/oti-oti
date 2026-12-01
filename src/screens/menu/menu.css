@@ -111,8 +111,7 @@
     border-top: 4px solid var(--color-gold);
     box-shadow: 0 -4px 0 #000;
   }
-  .menu__keys,
-  .menu__levels-row {
+  .menu__keys {
     display: flex;
     gap: clamp(8px, 1.2vw, 16px);
     width: min(100%, 880px);
@@ -160,25 +159,77 @@
   .menu__key--primary:hover:not(:disabled) {
     background: var(--color-gold-light);
   }
-  /* The difficulty choice: a second row of keys that pops up just above the strip. */
-  .menu__levels {
-    position: absolute;
-    inset-inline: 0;
-    bottom: calc(100% + 14px);
+  /* The player setup dialog: two seat forms side by side, a summary line and the start button. */
+  .setup {
+    display: grid;
+    gap: 14px;
+  }
+  .setup__seats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 12px;
+  }
+  .setup__seat {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 10px 12px 12px;
+    background: rgb(5 20 45 / 0.55);
+    border: 3px solid #0a2a4d;
+    box-shadow: 4px 4px 0 rgb(0 0 0 / 0.4);
+  }
+  .setup__legend {
+    padding-inline: 8px;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    color: var(--color-gold);
+  }
+  .setup__kinds,
+  .setup__levels {
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    animation: levels-in 0.22s steps(4);
+    gap: 6px;
   }
-  .menu__levels-row {
-    width: min(100%, 560px);
+  .setup__kinds .btn,
+  .setup__levels .btn {
+    flex: 1;
+    padding-inline: 8px;
   }
-  .menu__levels-hint {
-    padding: 2px 10px;
-    font-size: 0.85rem;
+  .setup__field {
+    display: grid;
+    gap: 6px;
+    font-size: 0.9rem;
     color: #fff;
-    background: rgb(5 15 40 / 0.85);
+  }
+  .setup__input {
+    padding: 6px 10px;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    color: var(--color-ink);
+    background: #fff;
+    border: 3px solid;
+    border-color: #7d7d7d #ffffff #ffffff #7d7d7d;
+  }
+  .setup__input:focus-visible {
+    outline: 3px solid var(--color-gold);
+  }
+  .setup__hint {
+    min-height: 2.4em;
+    color: rgb(255 255 255 / 0.7);
+    line-height: 1.25;
+  }
+  .setup__summary {
+    text-align: center;
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+    color: #fff;
+  }
+  .setup__summary strong {
+    color: var(--color-gold);
+  }
+  .setup__actions {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
   }
 
   /* The title-screen copy of the real board: same classes, same tile sizing rules, tilted a little. */

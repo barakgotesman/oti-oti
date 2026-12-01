@@ -35,13 +35,13 @@ export function ThinkingMeter({ start, totalMs, onHurry }: ThinkingMeterProps) {
   const filled = Math.ceil((left / Math.max(1, totalMs)) * SEGMENTS)
   return (
     <div className="think">
-      <div className="think__bar" role="progressbar" aria-label="זמן החשיבה של חתולי" aria-valuenow={Math.ceil(left / 1000)}>
+      <div className="think__bar" role="progressbar" aria-label="זמן החשיבה של הבוט" aria-valuenow={Math.ceil(left / 1000)}>
         {Array.from({ length: SEGMENTS }, (_, i) => (
           <span key={i} className={`think__seg ${i < filled ? '' : 'think__seg--off'}`} />
         ))}
       </div>
       <div className="think__time">{Math.ceil(left / 1000)}</div>
-      <button className="btn btn--ui" onClick={onHurry} title="גורם לחתולי להחליט עכשיו, עם פחות רעיונות, ולכן לשחק גרוע יותר">
+      <button className="btn btn--ui" onClick={onHurry} title="גורם לבוט להחליט עכשיו, עם פחות רעיונות, ולכן לשחק גרוע יותר">
         ⚡ תחליט מהר!
       </button>
     </div>
