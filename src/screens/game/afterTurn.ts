@@ -1,6 +1,7 @@
 import { FULL_RACK_BONUS, RACK_SIZE, STEAL_BONUS } from '../../engine/constants'
 import type { GameEvent } from '../../engine/types'
 import { isHuman, seatName, soleHuman, type GameSetup } from '../../store/setup'
+import type { WinTheme } from '../../ui/winThemes'
 
 /** A turn worth at least this many points (or any steal or pot) makes the mover cheer. */
 const BIG_TURN_POINTS = 20
@@ -33,6 +34,8 @@ export interface TurnSummary {
   readonly verdict: string
   /** Which face the character wears. */
   readonly mood: 'happy' | 'cheer' | 'sad'
+  /** The popup's colour by meaning: green when the turn scored, red when it was wasted, blue for a lock. */
+  readonly theme: WinTheme
 }
 
 /**
@@ -72,6 +75,7 @@ export function summarizeTurn(event: GameEvent, setup: GameSetup): TurnSummary {
         points: event.score,
         verdict: earned(event.score),
         mood: event.score >= BIG_TURN_POINTS || event.potWon > 0 ? 'cheer' : 'happy',
+        theme: 'green',
       }
     case 'steal':
       notes.push(`בונוס גניבה: +${STEAL_BONUS}`)
@@ -85,6 +89,7 @@ export function summarizeTurn(event: GameEvent, setup: GameSetup): TurnSummary {
         points: event.score,
         verdict: earned(event.score),
         mood: 'cheer',
+        theme: 'green',
       }
     case 'lock':
       return {
@@ -96,6 +101,7 @@ export function summarizeTurn(event: GameEvent, setup: GameSetup): TurnSummary {
         points: null,
         verdict: noPoints,
         mood: 'happy',
+        theme: 'blue',
       }
     case 'exchange':
       return {
@@ -107,6 +113,7 @@ export function summarizeTurn(event: GameEvent, setup: GameSetup): TurnSummary {
         points: null,
         verdict: noPoints,
         mood: 'sad',
+        theme: 'red',
       }
     case 'pass':
       return {
@@ -118,6 +125,7 @@ export function summarizeTurn(event: GameEvent, setup: GameSetup): TurnSummary {
         points: null,
         verdict: me ? 'בלי נקודות.' : `${name} לא קיבל נקודות.`,
         mood: 'sad',
+        theme: 'red',
       }
   }
 }

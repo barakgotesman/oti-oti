@@ -86,6 +86,21 @@ describe('the after-turn popup wording', () => {
   })
 })
 
+describe('the after-turn popup colour', () => {
+  it('is green when the turn scored, red when it was wasted, blue for a lock', () => {
+    expect(summarizeTurn(event({ score: 11 }), solo).theme).toBe('green')
+    expect(summarizeTurn(event({ kind: 'steal', score: 26 }), solo).theme).toBe('green')
+    expect(summarizeTurn(event({ kind: 'pass', score: 0 }), solo).theme).toBe('red')
+    expect(summarizeTurn(event({ kind: 'exchange', score: 0 }), solo).theme).toBe('red')
+    expect(summarizeTurn(event({ kind: 'lock', lockValue: 3, score: 0 }), solo).theme).toBe('blue')
+  })
+
+  it('does not depend on who moved: the colour describes the turn, the side and picture say who', () => {
+    expect(summarizeTurn(event({ player: 1, score: 11 }), solo).theme).toBe('green')
+    expect(summarizeTurn(event({ player: 1, kind: 'pass', score: 0 }), twoPeople).theme).toBe('red')
+  })
+})
+
 describe('the happy jingle', () => {
   it('plays when a person scores with a word, whichever seat they sit in, and only then', () => {
     expect(celebratesPlayer(event({ score: 11 }), solo)).toBe(true)

@@ -18,7 +18,7 @@ const STEAL_SOUND_MS = 1200
  * @returns `shaking`, true for a moment after a rejected move so the rack can shake.
  */
 export function useGameEffects(): { shaking: boolean } {
-  const { game, setup, lastEvent, rejectCount, runBotTurn } = useGameStore()
+  const { game, setup, announcing, lastEvent, rejectCount, runBotTurn } = useGameStore()
   const play = useSfx()
   const holdMusic = useAudioStore((s) => s.holdMusic)
   const navigate = useNavigate()
@@ -40,13 +40,13 @@ export function useGameEffects(): { shaking: boolean } {
   const turn = game?.turn
   const status = game?.status
   useEffect(() => {
-    if (status === 'playing' && turn !== undefined && !isHuman(setup, turn)) {
+    if (status === 'playing' && !announcing && turn !== undefined && !isHuman(setup, turn)) {
       play('turn')
       void runBotTurn()
     }
     if (status === 'over') play('end')
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [turn, status])
+  }, [turn, status, announcing])
 
   // Sound + celebration for every move that lands on the board.
   const lastSeen = useRef(lastEvent)

@@ -32,6 +32,8 @@ interface GameStore {
   /** The lock picked by click, waiting for a square (null when none is selected). */
   lockValue: LockValue | null
   message: string | null
+  /** True while the "who starts" announcement is up; nobody (not even a bot) moves until it is dismissed. */
+  announcing: boolean
   /** Bumps on every illegal submit, so the UI can replay the "no" feedback. */
   rejectCount: number
   /** The last move played, so the UI can celebrate it. Changes identity on every move. */
@@ -47,6 +49,8 @@ interface GameStore {
   endedAt: number | null
 
   init: () => Promise<void>
+  /** Dismisses the "who starts" announcement and lets the first turn begin. */
+  beginPlay: () => void
   /** Starts the same setup again (the "new game" button of the game-over dialog). */
   rematch: () => void
   /** Ends the game right now (the "סיום משחק" button); the higher score wins. */
@@ -166,7 +170,7 @@ export const useGameStore = create<GameStore>((set, get) => {
   /** Whether a person (not a bot) is to move, i.e. the board and the controls are live. */
   const isMyTurn = (): boolean => {
     const { game, setup } = get()
-    return game !== null && game.status === 'playing' && isHuman(setup, game.turn)
+    return game !== null && game.status === 'playing' && !get().announcing && isHuman(setup, game.turn)
   }
 
   const send = (move: Move): boolean => {
@@ -188,6 +192,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     game: null,
     setup: readSetup(),
     lastEvent: null,
+    announcing: false,
     botThinking: false,
     botThinkStart: null,
     botThinkMs: 0,
@@ -220,6 +225,8 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     rematch: () => get().startGame(get().setup),
 
+    beginPlay: () => set({ announcing: false }),
+
     endGame: () => {
       const { game } = get()
       if (game === null || game.status === 'over') return
@@ -236,7 +243,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       const startedAt = Date.now()
       wakeBot?.()
       rememberSetup(setup)
-      set({ setup, game, lastEvent: null, botThinking: false, botThinkStart: null, startedAt, endedAt: null, ...idle })
+      set({ setup, game, lastEvent: null, announcing: true, botThinking: false, botThinkStart: null, startedAt, endedAt: null, ...idle })
       persistGame(game, setup, startedAt)
     },
 
@@ -324,8 +331,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     runBotTurn: async () => {
-      const { game, dict, setup, botThinking } = get()
-      if (game === null || dict === null || botThinking) return
+      const { game, dict, setup, botThinking, announcing } = get()
+      if (game === null || dict === null || botThinking || announcing) return
       if (game.status !== 'playing') return
       const botConfig = botConfigFor(setup, game.turn)
       if (botConfig === null) return // a person is to move

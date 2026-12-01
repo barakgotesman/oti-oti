@@ -3,6 +3,7 @@ import { DIFFICULTY_HINTS, DIFFICULTY_LABELS, type Difficulty } from '../../bot/
 import type { PlayerId } from '../../engine/types'
 import { MAX_NAME_LENGTH, seatName, type GameSetup, type PlayerSetup } from '../../store/setup'
 import { Modal } from '../../ui/Modal'
+import { KindToggle, type PlayerKind } from './KindToggle'
 
 interface PlayerSetupDialogProps {
   /** What the dialog starts with (the setup used last time). */
@@ -14,7 +15,7 @@ interface PlayerSetupDialogProps {
 
 /** Everything the dialog remembers about one seat, so flipping Human/Bot and back doesn't lose what was typed. */
 interface SeatDraft {
-  kind: 'human' | 'bot'
+  kind: PlayerKind
   name: string
   difficulty: Difficulty
 }
@@ -52,23 +53,11 @@ function SeatForm({ seat, draft, autoFocus, onChange }: SeatFormProps) {
   return (
     <fieldset className="setup__seat">
       <legend className="setup__legend">שחקן {seat + 1}</legend>
-      <div className="setup__kinds" role="radiogroup" aria-label={`סוג שחקן ${seat + 1}`}>
-        {(['human', 'bot'] as const).map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            role="radio"
-            aria-checked={draft.kind === kind}
-            className={`btn ${draft.kind === kind ? 'btn--go' : 'btn--ui'}`}
-            onClick={() => onChange({ kind })}
-          >
-            {kind === 'human' ? '🧑 אדם' : '🐱 מחשב'}
-          </button>
-        ))}
-      </div>
+      <KindToggle value={draft.kind} seat={seat + 1} onChange={(kind) => onChange({ kind })} />
 
-      {draft.kind === 'human' ? (
-        <label className="setup__field">
+      {/* Both panels sit in the same grid cell and the inactive one is only hidden, so the dialog is always as tall as the taller panel and never jumps when the switch is flipped. */}
+      <div className="setup__detail">
+        <label className={`setup__field setup__pane ${draft.kind === 'human' ? '' : 'setup__pane--off'}`} aria-hidden={draft.kind !== 'human'}>
           <span>שם</span>
           <input
             className="setup__input"
@@ -80,8 +69,7 @@ function SeatForm({ seat, draft, autoFocus, onChange }: SeatFormProps) {
             onChange={(event) => onChange({ name: event.target.value })}
           />
         </label>
-      ) : (
-        <div className="setup__field">
+        <div className={`setup__field setup__pane ${draft.kind === 'bot' ? '' : 'setup__pane--off'}`} aria-hidden={draft.kind !== 'bot'}>
           <span>רמת קושי</span>
           <div className="setup__levels" role="radiogroup" aria-label={`רמת קושי של שחקן ${seat + 1}`}>
             {(Object.keys(DIFFICULTY_LABELS) as Difficulty[]).map((level) => (
@@ -100,7 +88,7 @@ function SeatForm({ seat, draft, autoFocus, onChange }: SeatFormProps) {
           </div>
           <small className="setup__hint">{DIFFICULTY_HINTS[draft.difficulty]}</small>
         </div>
-      )}
+      </div>
     </fieldset>
   )
 }

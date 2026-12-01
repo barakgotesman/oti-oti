@@ -3,6 +3,7 @@ import type { GameState } from '../../engine/types'
 import { humanCount, isHuman, soleHuman, type GameSetup } from '../../store/setup'
 import { Mascot, type MascotMood } from '../../ui/Mascot'
 import { PlayerAvatar } from '../../ui/PlayerAvatar'
+import { winClass, type WinTheme } from '../../ui/winThemes'
 import { StatsTable } from './dialogs/StatsTable'
 
 interface GameOverDialogProps {
@@ -34,9 +35,12 @@ export function GameOverDialog({ game, setup, onNewGame, onMenu }: GameOverDialo
   if (tie) mood = 'wink'
   else if (sole !== null) mood = winner === sole ? 'sad' : 'cheer'
 
+  // Green when the lone human wins, red when they lose; blue (neutral) for a tie or when no one plays alone.
+  const theme: WinTheme = tie || sole === null ? 'blue' : winner === sole ? 'green' : 'red'
+
   return (
     <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/70">
-      <div className="win max-w-md text-center">
+      <div className={winClass(theme, 'max-w-md text-center')}>
         <div className="win__title">
           <span>המשחק נגמר</span>
         </div>

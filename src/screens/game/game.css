@@ -185,18 +185,6 @@
     font-size: 0.8rem;
     color: rgb(255 255 255 / 0.75);
   }
-  .pp__backs {
-    --tile: 30px;
-    display: grid;
-    grid-template-columns: repeat(2, var(--tile));
-    gap: 5px;
-  }
-  .tile--back {
-    --tile-bg: #8fa3b8;
-    --tile-hi: #c9d6e3;
-    --tile-lo: #4a5d72;
-    background-image: repeating-linear-gradient(45deg, rgb(255 255 255 / 0.18) 0 3px, transparent 3px 6px);
-  }
 
   /* ---- your hand, inside your side panel: tiles in two columns, status, buttons ---- */
   .rack {
@@ -216,6 +204,39 @@
     padding-block: 9px;
   }
   /* The locks in hand sit under the letters, the same size as a rack tile, and are dragged like tiles. */
+  /* The "game starts" announcement: the starter's picture, a big headline and who plays whom. */
+  .start {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding-block: 6px;
+    text-align: center;
+  }
+  .start__art {
+    padding: 6px 14px 0;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 50% 38%, rgb(255 236 150 / 0.7), transparent 68%),
+      linear-gradient(#2f7fc4, #123e6e);
+    border: 3px solid;
+    border-color: rgb(255 255 255 / 0.55) rgb(0 0 0 / 0.55) rgb(0 0 0 / 0.55) rgb(255 255 255 / 0.55);
+    box-shadow: 0 0 0 2px var(--color-ink), 4px 4px 0 rgb(0 0 0 / 0.5);
+  }
+  .start__headline {
+    font-family: var(--font-display);
+    font-size: 2rem;
+    color: var(--color-gold);
+    text-shadow: 2px 2px 0 #000;
+  }
+  .start__matchup {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    color: #fff;
+  }
+  .start__hint {
+    font-size: 0.9rem;
+    color: rgb(255 255 255 / 0.75);
+  }
   /* The after-turn popup: sits beside the board on the mover's side (the cat left, the player right). */
   .after {
     --from: 24px;
@@ -235,8 +256,7 @@
     --from: -24px;
     left: 240px;
   }
-  .after--cat.win {
-    --stripe-b: #d82020;
+  .after--cat {
     --stage-a: #e8893a;
     --stage-b: #8a3a12;
   }
@@ -320,7 +340,7 @@
     padding: 6px 10px 10px;
     border-top: 2px dashed rgb(255 255 255 / 0.18);
   }
-  /* The bot's remaining locks, small padlocks in a row under its face-down rack. */
+  /* The bot's remaining locks, small padlocks in a row under its rack. */
   /* The bot's thinking timer: a chunky segmented bar, the seconds left, and the hurry button. */
   .think {
     display: grid;

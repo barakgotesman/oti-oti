@@ -25,6 +25,7 @@ import { Board } from './Board'
 import { BotPanel } from './BotPanel'
 import { AfterTurnDialog } from './dialogs/AfterTurnDialog'
 import { InfoDialog } from './dialogs/InfoDialog'
+import { StartDialog } from './dialogs/StartDialog'
 import { LettersDialog } from './dialogs/LettersDialog'
 import { GameOverDialog } from './GameOverDialog'
 import { PlayerPanel } from './hud/PlayerPanel'
@@ -134,7 +135,7 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
   const afterTurn = useAfterTurn(lastEvent)
 
   /**
-   * One seat's side panel: a bot gets the cat with its face-down rack, a person gets their rack, which is
+   * One seat's side panel: a bot gets the cat with its rack in plain sight, a person gets their rack, which is
    * live (draggable, with the end-turn buttons) only while it is their turn.
    */
   const seatPanel = (seat: PlayerId) => {
@@ -156,7 +157,7 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
           thinkStart={store.botThinkStart}
           thinkMs={store.botThinkMs}
           onHurry={store.hurryBot}
-          rackCount={player.rack.length}
+          rack={player.rack}
           locksLeft={player.locksLeft}
         />
       )
@@ -243,6 +244,7 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
         </div>
       </main>
 
+      {store.announcing && game.status === 'playing' && <StartDialog setup={setup} onStart={store.beginPlay} />}
       {dialog === 'letters' && <LettersDialog onClose={() => setDialog(null)} />}
       {dialog === 'info' && (
         <InfoDialog

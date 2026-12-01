@@ -2,6 +2,7 @@ import type { GameEvent } from '../../../engine/types'
 import { humanCount, isHuman, seatName, type GameSetup } from '../../../store/setup'
 import { Mascot } from '../../../ui/Mascot'
 import { PlayerAvatar } from '../../../ui/PlayerAvatar'
+import { winClass } from '../../../ui/winThemes'
 import { summarizeTurn } from '../afterTurn'
 
 interface AfterTurnDialogProps {
@@ -27,7 +28,7 @@ export function AfterTurnDialog({ event, setup, onContinue }: AfterTurnDialogPro
   const secondCat = seat === 1 && humanCount(setup) === 0
   return (
     <aside
-      className={`after win ${seat === 0 ? 'after--right' : 'after--left'} ${human ? '' : 'after--cat'}`}
+      className={winClass(turn.theme, `after ${seat === 0 ? 'after--right' : 'after--left'} ${human ? '' : 'after--cat'}`)}
       role="status"
       aria-live="polite"
     >

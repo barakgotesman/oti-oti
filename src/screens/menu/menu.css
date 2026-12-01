@@ -184,15 +184,78 @@
     font-size: 1.05rem;
     color: var(--color-gold);
   }
-  .setup__kinds,
   .setup__levels {
     display: flex;
     gap: 6px;
   }
-  .setup__kinds .btn,
   .setup__levels .btn {
     flex: 1;
     padding-inline: 8px;
+  }
+  /*
+   * The human / computer switch: a recessed two-position track with a knob that slides to the chosen side.
+   * Positions use logical insets so it works in right-to-left layouts.
+   */
+  .kind-toggle {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 3px;
+    background: #061024;
+    border: 3px inset #3a4a78;
+  }
+  .kind-toggle__knob {
+    position: absolute;
+    inset-block: 3px;
+    inset-inline-start: 3px;
+    width: calc(50% - 3px);
+    background: linear-gradient(#8ff0b4, var(--color-good));
+    border: 3px solid;
+    border-color: #d9ffe8 #1c8c50 #1c8c50 #d9ffe8;
+    box-shadow: 2px 2px 0 rgb(0 0 0 / 0.55);
+    transition: inset-inline-start 160ms steps(4);
+  }
+  .kind-toggle[data-value='bot'] .kind-toggle__knob {
+    inset-inline-start: 50%;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .kind-toggle__knob {
+      transition: none;
+    }
+  }
+  .kind-toggle__option {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    padding: 6px 4px 4px;
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    color: rgb(255 255 255 / 0.65);
+    cursor: pointer;
+  }
+  .kind-toggle__option[aria-checked='true'] {
+    color: var(--color-ink);
+  }
+  .kind-toggle__option:not([aria-checked='true']) svg {
+    filter: grayscale(0.7) brightness(0.8);
+  }
+  .kind-toggle__option:focus-visible {
+    outline: 3px solid var(--color-gold);
+    outline-offset: -3px;
+  }
+  /* The Human and Bot panels overlap in one grid cell; only the chosen one is visible. */
+  .setup__detail {
+    display: grid;
+    align-content: start;
+  }
+  .setup__pane {
+    grid-area: 1 / 1;
+    align-content: start;
+  }
+  .setup__pane--off {
+    visibility: hidden;
   }
   .setup__field {
     display: grid;
@@ -213,7 +276,7 @@
     outline: 3px solid var(--color-gold);
   }
   .setup__hint {
-    min-height: 2.4em;
+    min-height: 3.8em; /* room for the longest description, so switching level never changes the height */
     color: rgb(255 255 255 / 0.7);
     line-height: 1.25;
   }

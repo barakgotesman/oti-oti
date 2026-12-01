@@ -1,4 +1,5 @@
 import { useEscape } from './useEscape'
+import { winClass } from './winThemes'
 
 interface CreditEntry {
   readonly name: string
@@ -67,7 +68,7 @@ export function CreditsDialog({ onClose }: CreditsDialogProps) {
       aria-modal="true"
       aria-label="קרדיטים ורישיונות"
     >
-      <div className="win max-h-[90vh] max-w-2xl overflow-y-auto" onClick={(event) => event.stopPropagation()}>
+      <div className={winClass('blue', 'max-h-[90vh] max-w-2xl overflow-y-auto')} onClick={(event) => event.stopPropagation()}>
         <div className="win__title">
           <span>קרדיטים ורישיונות</span>
           <button className="text-xl leading-none" onClick={onClose} aria-label="סגור">
