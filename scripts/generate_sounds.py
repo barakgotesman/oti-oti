@@ -75,6 +75,12 @@ fanfare.append((0.62, 0.5, "square", note(24), 0.45))
 save("steal", render(fanfare))
 # Tile locked: a metal click followed by a low clunk, like a padlock snapping shut.
 save("lock", render([(0, 0.03, "noise", 0, 0.5), (0, 0.05, "square", note(19), 0.3), (0.07, 0.12, "tri", 90, 0.9)]))
+# Happy jingle after the player scores: a quick rising arpeggio, a bright held chord and a few sparkles.
+# The soundtrack is paused while it plays (JINGLE_MS in src/audio/sfx.tsx must be at least its length).
+jingle = [(i * 0.09, 0.14, "square", note(s), 0.33) for i, s in enumerate([3, 7, 10, 15, 19, 22])]
+jingle += [(0.62, 0.8, "tri", note(s), 0.4) for s in [15, 19, 22, 27]]
+jingle += [(0.7 + i * 0.1, 0.12, "sine", note(s), 0.3) for i, s in enumerate([34, 39, 43])]
+save("happy", render(jingle))
 # Pot collected: coin shower.
 save("pot", render([(i * 0.045, 0.09, "square", note(19 + (i % 3) * 4), 0.35) for i in range(9)]))
 # Bot's turn starts: soft tick.

@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { useSfx } from '../../audio/sfx'
+import { JINGLE_MS, useAudioStore, useSfx } from '../../audio/sfx'
 import { BOT, useGameStore } from '../../store/gameStore'
+import { celebratesPlayer } from './afterTurn'
 
 const HELP_SEEN_KEY = 'oti-oti:help-seen'
+/** The happy jingle waits for the usual sound of a played word (the blip, a bonus chime or the pot coins) to finish. */
+const MOVE_SOUND_MS = 500
+/** ...and for the longer steal fanfare. */
+const STEAL_SOUND_MS = 1200
 
 /**
  * Wires the game screen's side effects: the first-run help redirect, the bot's turn, move and game-end
@@ -14,6 +19,7 @@ const HELP_SEEN_KEY = 'oti-oti:help-seen'
 export function useGameEffects(): { shaking: boolean } {
   const { game, lastEvent, rejectCount, runBotTurn } = useGameStore()
   const play = useSfx()
+  const holdMusic = useAudioStore((s) => s.holdMusic)
   const navigate = useNavigate()
   const [shaking, setShaking] = useState(false)
 
@@ -51,7 +57,13 @@ export function useGameEffects(): { shaking: boolean } {
     else if (lastEvent.kind === 'lock') play('lock')
     if (lastEvent.potWon > 0) setTimeout(() => play('pot'), 250)
     else if (lastEvent.premiumCells.length > 0) setTimeout(() => play('chime'), 150)
-  }, [lastEvent, play])
+    // The player scored: after the usual move sound, a happy jingle with the soundtrack paused around it.
+    if (celebratesPlayer(lastEvent) && useGameStore.getState().game?.status === 'playing') {
+      const wait = lastEvent.kind === 'steal' ? STEAL_SOUND_MS : MOVE_SOUND_MS
+      holdMusic(wait + JINGLE_MS)
+      setTimeout(() => play('happy'), wait)
+    }
+  }, [lastEvent, play, holdMusic])
 
   useEffect(() => {
     if (rejectCount === 0) return

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useMemo, type ReactNode } from 
 import useSound from 'use-sound'
 import { create } from 'zustand'
 
-export type SfxName = 'pickup' | 'snap' | 'buzz' | 'chime' | 'play' | 'steal' | 'lock' | 'pot' | 'turn' | 'end'
+export type SfxName = 'pickup' | 'snap' | 'buzz' | 'chime' | 'play' | 'steal' | 'lock' | 'happy' | 'pot' | 'turn' | 'end'
 
 const MUTE_KEY = 'oti-oti:muted'
 
@@ -14,13 +14,29 @@ function readMuted(): boolean {
   }
 }
 
+/** How long the happy jingle lasts (a little more than the 1.42s file), so the music stays paused for all of it. */
+export const JINGLE_MS = 1500
+
 interface AudioStore {
   muted: boolean
+  /** True while the soundtrack is paused to make room for a jingle. */
+  musicHeld: boolean
   toggleMuted: () => void
+  /** Pauses the soundtrack for `ms` milliseconds, then lets it resume; a newer call restarts the wait. */
+  holdMusic: (ms: number) => void
 }
+
+/** The pending "let the music back in" timer, so overlapping jingles extend the pause instead of cutting it short. */
+let releaseTimer: ReturnType<typeof setTimeout> | undefined
 
 export const useAudioStore = create<AudioStore>((set, get) => ({
   muted: readMuted(),
+  musicHeld: false,
+  holdMusic: (ms) => {
+    clearTimeout(releaseTimer)
+    set({ musicHeld: true })
+    releaseTimer = setTimeout(() => set({ musicHeld: false }), ms)
+  },
   toggleMuted: () => {
     const muted = !get().muted
     try {
@@ -46,13 +62,14 @@ export function SfxProvider({ children }: { children: ReactNode }) {
   const [play] = useSound('/sounds/play.wav', options)
   const [steal] = useSound('/sounds/steal.wav', options)
   const [lock] = useSound('/sounds/lock.wav', options)
+  const [happy] = useSound('/sounds/happy.wav', options)
   const [pot] = useSound('/sounds/pot.wav', options)
   const [turn] = useSound('/sounds/turn.wav', options)
   const [end] = useSound('/sounds/end.wav', options)
 
   const sounds = useMemo(
-    () => ({ pickup, snap, buzz, chime, play, steal, lock, pot, turn, end }),
-    [pickup, snap, buzz, chime, play, steal, lock, pot, turn, end],
+    () => ({ pickup, snap, buzz, chime, play, steal, lock, happy, pot, turn, end }),
+    [pickup, snap, buzz, chime, play, steal, lock, happy, pot, turn, end],
   )
   const playSound = useCallback<Play>((name) => sounds[name](), [sounds])
 

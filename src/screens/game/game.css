@@ -29,6 +29,7 @@
     display: grid;
     grid-template-columns: 224px minmax(0, 1fr) 176px;
     gap: 10px;
+    position: relative; /* the after-turn popup is positioned inside it */
   }
   .game__center {
     display: grid;
@@ -215,6 +216,110 @@
     padding-block: 9px;
   }
   /* The locks in hand sit under the letters, the same size as a rack tile, and are dragged like tiles. */
+  /* The after-turn popup: sits beside the board on the mover's side (the cat left, the player right). */
+  .after {
+    --from: 24px;
+    position: absolute;
+    top: 14%;
+    z-index: 6;
+    width: min(300px, 24vw);
+    min-width: 236px;
+    animation: after-in 220ms steps(5) 1;
+  }
+  /* The popup uses the shared window frame (base.css) and only picks the mover's stripe and stage colours. */
+  .after {
+    --stage-a: #2f7fc4;
+    --stage-b: #123e6e;
+  }
+  .after--bot {
+    --from: -24px;
+    left: 192px;
+  }
+  .after--bot.win {
+    --stripe-b: #d82020;
+    --stage-a: #e8893a;
+    --stage-b: #8a3a12;
+  }
+  .after--human {
+    right: 236px;
+  }
+  .after__body {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px;
+  }
+  /* The character stands on a framed, spot-lit stage. */
+  .after__art {
+    display: grid;
+    flex: none;
+    place-items: center;
+    padding: 4px 2px 0;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 50% 38%, rgb(255 236 150 / 0.7), transparent 68%),
+      linear-gradient(var(--stage-a), var(--stage-b));
+    border: 3px solid;
+    border-color: rgb(255 255 255 / 0.55) rgb(0 0 0 / 0.55) rgb(0 0 0 / 0.55) rgb(255 255 255 / 0.55);
+    box-shadow: 0 0 0 2px var(--color-ink), 3px 3px 0 rgb(0 0 0 / 0.5);
+  }
+  .after__text {
+    display: grid;
+    flex: 1;
+    gap: 4px;
+    min-width: 0;
+  }
+  .after__headline {
+    font-family: var(--font-display);
+    color: var(--color-gold);
+  }
+  .after__word {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    line-height: 1.1;
+    color: #fff;
+    overflow-wrap: anywhere;
+  }
+  .after__extra {
+    font-size: 0.85rem;
+    color: rgb(255 255 255 / 0.75);
+  }
+  .after__notes {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.85rem;
+    color: var(--color-gold-light);
+  }
+  .after__notes li::before {
+    content: '◆ ';
+    font-size: 0.7em;
+    color: var(--color-gold);
+  }
+  .after__points {
+    font-family: var(--font-led);
+    font-size: 1.9rem;
+    line-height: 1;
+    color: #ffe000;
+    text-shadow: 1px 1px 0 #000;
+    direction: ltr; /* keeps the sign in front of the number inside right-to-left text */
+    justify-self: start;
+    padding: 2px 8px;
+    background: #000;
+    border: 2px solid;
+    border-color: #000 #3a3a3a #3a3a3a #000;
+  }
+  .after__verdict {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #fff;
+  }
+  .after__foot {
+    display: flex;
+    justify-content: center;
+    padding: 6px 10px 10px;
+    border-top: 2px dashed rgb(255 255 255 / 0.18);
+  }
   /* The bot's remaining locks, small padlocks in a row under its face-down rack. */
   /* The bot's thinking timer: a chunky segmented bar, the seconds left, and the hurry button. */
   .think {

@@ -131,6 +131,11 @@
 .mascot--angry .mascot__steam circle { animation: mascot-steam 0.9s steps(5) infinite; }
 .mascot--angry .mascot__steam circle:nth-child(even) { animation-delay: 0.3s; }
 .mascot--scared .mascot__sweat path { animation: mascot-sweat 1s steps(5) infinite; }
+/* The after-turn popup slides in from the mover's side. */
+@keyframes after-in {
+  from { transform: translateX(var(--from)); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
 @keyframes hot-blink {
   50% { outline-color: transparent; }
 }
@@ -149,6 +154,7 @@
 @media (prefers-reduced-motion: reduce) {
   .tile--drop,
   .cell__lock,
+  .after,
   .cell--fired::after,
   .score-pop,
   .tile--hot,

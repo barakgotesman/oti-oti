@@ -21,6 +21,7 @@ import { LockIcon } from '../../ui/LockIcon'
 import { TileView } from '../../ui/Tile'
 import { Board } from './Board'
 import { BotPanel } from './BotPanel'
+import { AfterTurnDialog } from './dialogs/AfterTurnDialog'
 import { InfoDialog } from './dialogs/InfoDialog'
 import { LettersDialog } from './dialogs/LettersDialog'
 import { GameOverDialog } from './GameOverDialog'
@@ -28,6 +29,7 @@ import { PlayerPanel } from './hud/PlayerPanel'
 import { TopBar } from './hud/TopBar'
 import { Rack } from './Rack'
 import { useBoardDerived } from './useBoardDerived'
+import { useAfterTurn } from './useAfterTurn'
 import { useBotMood } from './useBotMood'
 import { useGameEffects } from './useGameEffects'
 import './game.css'
@@ -121,6 +123,7 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
 
   // The cat is the bot's face: it reacts to what just happened, then settles back down.
   const botMood = useBotMood(lastEvent, store.botThinking)
+  const afterTurn = useAfterTurn(lastEvent)
 
   return (
     <DndContext
@@ -201,6 +204,9 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
             rackCount={bot.rack.length}
             locksLeft={bot.locksLeft}
           />
+          {afterTurn.event !== null && game.status === 'playing' && (
+            <AfterTurnDialog event={afterTurn.event} onContinue={afterTurn.dismiss} />
+          )}
         </div>
       </main>
 
