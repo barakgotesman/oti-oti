@@ -1,0 +1,211 @@
+/* Letter tiles and the board grid, shared by the game, menu title art and how-to-play. */
+@layer components {
+  /* ---- tiles ---- */
+  .tile {
+    --tile-bg: var(--color-gold);
+    --tile-hi: var(--color-gold-light);
+    --tile-lo: var(--color-gold-dark);
+    position: relative;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: var(--tile, var(--cell));
+    height: var(--tile, var(--cell));
+    font-family: var(--font-display);
+    font-size: calc(var(--tile, var(--cell)) * 0.64);
+    line-height: 1;
+    color: var(--color-ink);
+    background: var(--tile-bg);
+    border: 2px solid;
+    border-color: var(--tile-hi) var(--tile-lo) var(--tile-lo) var(--tile-hi);
+    box-shadow: 2px 2px 0 rgb(0 0 0 / 0.55);
+    user-select: none;
+    touch-action: none;
+  }
+  .tile__points {
+    position: absolute;
+    left: 3px;
+    bottom: 1px;
+    font-family: var(--font-sans);
+    font-size: calc(var(--tile, var(--cell)) * 0.26);
+    font-weight: 700;
+    opacity: 0.75;
+  }
+  .tile--silver {
+    --tile-bg: var(--color-silver);
+    --tile-hi: #ffffff;
+    --tile-lo: #7d7d7d;
+  }
+  .tile--bot {
+    --tile-bg: #e4d6d6;
+    --tile-lo: #8a6a6a;
+    color: #c40000;
+  }
+  .tile--lifted {
+    --tile-bg: #ff9d6b;
+    --tile-hi: #ffd0b3;
+    --tile-lo: #a14a1d;
+  }
+  .tile--pending {
+    outline: 3px solid var(--color-gold);
+    outline-offset: 1px;
+  }
+  .tile--pending-ok {
+    outline-color: var(--color-good);
+  }
+  .tile--hot {
+    outline: 3px solid var(--color-bad);
+    outline-offset: -1px;
+    animation: hot-blink 0.7s steps(2) infinite;
+  }
+  .tile--selected {
+    outline: 3px solid #fff;
+    transform: translateY(-4px);
+  }
+  .tile--draggable {
+    cursor: grab;
+  }
+  .tile--draggable:hover {
+    transform: translateY(-2px);
+    box-shadow: 2px 5px 0 rgb(0 0 0 / 0.55);
+  }
+  .tile--ghost {
+    opacity: 0.3;
+  }
+  .tile--stealable {
+    cursor: pointer;
+  }
+  .tile--drop {
+    animation: tile-drop 220ms steps(5);
+  }
+  .tile--overlay {
+    cursor: grabbing;
+    transform: scale(1.12) rotate(-3deg);
+    box-shadow: 6px 8px 0 rgb(0 0 0 / 0.5);
+  }
+
+  /*
+   * A 12x12 grid whose bordered 10x10 core (the frame) is ringed by thin tracks for the bonus pedestals,
+   * which poke out past the border as small squares.
+   */
+  .board {
+    position: relative;
+    display: grid;
+    grid-template-columns: calc(var(--cell) * var(--ring)) repeat(10, var(--cell)) calc(var(--cell) * var(--ring));
+    grid-template-rows: calc(var(--cell) * var(--ring)) repeat(10, var(--cell)) calc(var(--cell) * var(--ring));
+    --bevel: max(2px, calc(var(--cell) * 0.09)); /* thickness of every cell and tile edge, scaled with the board */
+    gap: max(2px, calc(var(--cell) * 0.05));
+    width: max-content;
+    margin-inline: auto;
+  }
+  .board__frame {
+    grid-area: 2 / 2 / 12 / 12;
+    background: #0b3a63;
+    box-shadow:
+      0 0 0 calc(var(--bevel) * 1.2) var(--color-ink),
+      0 0 0 calc(var(--bevel) * 1.9) var(--color-gold),
+      calc(var(--bevel) * 2) calc(var(--bevel) * 2) 0 calc(var(--bevel) * 1.9) rgb(0 0 0 / 0.5);
+    pointer-events: none;
+  }
+  /* Empty squares: dark teal blocks with a chunky bevel, light on the top-left and dark on the bottom-right. */
+  .cell {
+    position: relative;
+    display: grid;
+    place-items: center;
+    background: #1a5f94;
+    box-shadow:
+      inset var(--bevel) var(--bevel) 0 rgb(255 255 255 / 0.2),
+      inset calc(var(--bevel) * -1) calc(var(--bevel) * -1) 0 rgb(0 0 0 / 0.38);
+  }
+  /* Tiles on the board: thick bevel and a dark outline, like the chunky letter tiles in the original. */
+  .cell > .tile {
+    border-width: var(--bevel);
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.85),
+      calc(var(--bevel) * 0.5) calc(var(--bevel) * 0.5) 0 rgb(0 0 0 / 0.45);
+  }
+  /* Gold bonus pedestal sitting against the outside of the border, like the fruit on the original board. */
+  .cell--pedestal {
+    --tile: calc(var(--cell) * var(--ring)); /* a letter on a pedestal is sized to fit it */
+    z-index: 2;
+    place-self: center;
+    width: calc(var(--cell) * var(--ring));
+    height: calc(var(--cell) * var(--ring));
+    box-sizing: border-box;
+    background: var(--color-gold);
+    border: var(--bevel) solid;
+    border-color: var(--color-gold-light) var(--color-gold-dark) var(--color-gold-dark) var(--color-gold-light);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.85), 3px 3px 0 rgb(0 0 0 / 0.55);
+  }
+  .cell--pedestal .cell__icon {
+    width: 76%;
+    height: 76%;
+    opacity: 1;
+  }
+  .cell--over {
+    background: #6ec3ff;
+    outline: 2px dashed #fff;
+    outline-offset: -3px;
+  }
+  .cell--dl { background: #2e87c9; }
+  .cell--tl { background: #5a3fb0; }
+  .cell--dw { background: #c76a1a; }
+  .cell--tw { background: #b8242a; }
+  .cell--gem { background: #0f5a8c; box-shadow: inset 0 0 0 2px var(--color-gold); }
+  .cell--start { background: #1b6aa5; }
+  .cell--fired::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 3px solid #fff;
+    animation: cell-flash 0.9s steps(6) forwards;
+    pointer-events: none;
+  }
+  .cell--last {
+    box-shadow: inset 0 0 0 2px #fff;
+  }
+  /* Retro tooltip for bonus squares: text comes from the cell's data-tip. */
+  .cell[data-tip]:hover {
+    z-index: 20;
+  }
+  .cell[data-tip]::before {
+    content: attr(data-tip);
+    position: absolute;
+    z-index: 20;
+    width: max-content;
+    max-width: 15rem;
+    padding: 5px 9px;
+    background: var(--color-navy);
+    color: #fff;
+    border: 2px solid var(--color-gold);
+    box-shadow: 3px 3px 0 rgb(0 0 0 / 0.55);
+    font-size: 0.85rem;
+    line-height: 1.3;
+    text-align: start;
+    white-space: normal;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.12s 0.25s, visibility 0s 0.37s;
+  }
+  .cell[data-tip]:hover::before {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0.25s, 0.25s;
+  }
+  .cell[data-tip-y="above"]::before { bottom: calc(100% + 6px); }
+  .cell[data-tip-y="below"]::before { top: calc(100% + 6px); }
+  .cell[data-tip-x="mid"]::before { inset-inline-start: 50%; translate: -50% 0; }
+  .cell[data-tip-x="start"]::before { inset-inline-start: 0; }
+  .cell[data-tip-x="end"]::before { inset-inline-end: 0; }
+  .cell__icon {
+    width: 62%;
+    height: 62%;
+    opacity: 0.9;
+    image-rendering: pixelated;
+  }
+  .pixel-icon {
+    shape-rendering: crispEdges;
+    display: block;
+  }
+}

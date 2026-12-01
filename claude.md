@@ -42,13 +42,31 @@ oti-oti/
 │   ├── dictionary/           # Layer 1 & 2 client loader & fast lookup structures
 │   ├── store/                # Zustand state store & turn lifecycle actions
 │   ├── audio/                # use-sound hook wrappers & sound effect mapping
-│   ├── components/           # React + Tailwind desktop RTL UI components ("אותי אותי" board & HUD)
+│   ├── app/                  # App.tsx (providers + splash gate) and routes.tsx (the route table)
+│   ├── screens/              # One folder per route (UI layer, see "Where UI code goes")
+│   │   ├── menu/             #   `/`  MainMenuScreen, LoadingScreen, BigLogo, TitleBoard, menu.css
+│   │   ├── game/             #   `/game`  GameScreen, Board, Rack, BotPanel, GameOverDialog, hud/, dialogs/, hooks, game.css
+│   │   └── how-to-play/      #   `/how-to-play`  HowToPlayScreen, MiniBoard, howToExamples.ts, how-to-play.css
+│   ├── ui/                   # Components shared by 2+ screens: Tile, PixelIcon, Mascot, CreditsDialog, premiums.ts, useEscape
+│   ├── styles/               # index.css (Tailwind + theme tokens) + shared base.css, tiles.css, animations.css
 │   └── data/
 │       └── dictionary.json   # Layer 1 output: Generated offline by Python script
 ├── scripts/
 │   └── build_dictionary.py   # Layer 1 offline pipeline: Hspell + corpus frequency -> 3-tier JSON
 └── CLAUDE.md
 ```
+
+### Where UI code goes
+
+Everything React lives in `app/`, `screens/` and `ui/`; the layers above never import React components.
+
+1. **One folder per route** under `screens/<name>/`; its entry file is `<Name>Screen.tsx`. Anything used by only that screen (components, hooks, static data, CSS) lives inside its folder.
+2. **Promote to `ui/` only when a second screen needs it.** `ui/` never imports from `screens/`, and screens never import from each other. `app/` may import screens (it composes them).
+3. **Screen components stay thin.** Side effects go in `use<Thing>.ts` hooks and derived values in hooks next to the screen (e.g. `useGameEffects.ts`, `useBoardDerived.ts`); rules and scoring stay in `engine/`, state transitions in `store/`.
+4. **One component per file**, named after the component (tiny private helpers may share a file). Static text/data tables are `.ts` files, not JSX files. Split a file once it grows past roughly 250 lines or mixes unrelated concerns.
+5. **CSS follows the same split:** each screen imports its own `*.css` from its entry file; styles shared by several screens (tokens, windows/buttons, tiles/board cells, keyframes) live in `styles/`. Class prefixes stay per screen (`.menu__`, `.game__`, `.howto`, `.pp__`).
+6. **Dependency direction:** `app → screens → ui → store/audio → engine/bot/dictionary`. Nothing in `engine/`, `bot/` or `dictionary/` imports React or the store.
+7. When you add a screen: new folder + `<Name>Screen.tsx` + route in `app/routes.tsx` + a line in the tree above.
 
 ### Layer 1: Dictionary & Frequency Tiering (Data & Tiering Layer)
 This layer defines **which Hebrew words exist in the game** and **how common they are in Hebrew**.
@@ -168,11 +186,11 @@ The game ships data derived from copyleft sources, so the public site must credi
 | **Heebo**, **Secular One** (Google Fonts) | Typography | SIL OFL 1.1 | Credit; OFL fonts may not be sold standalone |
 | React, Vite, Tailwind CSS, Zustand, dnd-kit, use-sound / Howler.js | App code | MIT | Keep license notices (bundled automatically in `package-lock` deps) |
 | **Bonus (בונוס)**, Matach 1993 | Inspiration only (layout, theme) | Copyrighted | Do not ship its screenshots, sprites or sounds. `src/refs/` is local reference material and stays git-ignored. Say it is an independent tribute, not affiliated |
-| Sound effects, pixel sprites, tile art | In-game assets | Original, made for this project (`scripts/generate_sounds.py`, `PixelIcon.tsx`) | None |
+| Sound effects, pixel sprites, tile art | In-game assets | Original, made for this project (`scripts/generate_sounds.py`, `src/ui/PixelIcon.tsx`) | None |
 | **"Tile-Clack Heist"** soundtrack (`public/music/soundtrack.mp3`) | Looping background music | Generated with **Suno** for this project | Follow Suno's terms: commercial use needs a paid plan active when the track was generated; credit Suno in the credits dialog |
 
-* **The web app must show credits:** a "קרדיטים ורישיונות" dialog (`src/components/Credits.tsx`) reachable from the main menu and from the in-game footer, listing every row above with its license and link, plus a **"קוד המקור"** link to the GitHub repository (the AGPL source offer).
-* **Keep it in sync:** whenever a dataset, font, library or asset is added/removed, update both the table above and the `CREDITS` list in `Credits.tsx` in the same change.
+* **The web app must show credits:** a "קרדיטים ורישיונות" dialog (`src/ui/CreditsDialog.tsx`) reachable from the main menu and from the in-game footer, listing every row above with its license and link, plus a **"קוד המקור"** link to the GitHub repository (the AGPL source offer).
+* **Keep it in sync:** whenever a dataset, font, library or asset is added/removed, update both the table above and the `CREDITS` list in `CreditsDialog.tsx` in the same change.
 * **Before publishing:** add a `LICENSE` file (AGPL-3.0) and a `NOTICE`/credits file to the repo, keep `data-raw/SOURCE.txt` accurate about how the dictionary was built, and make sure no copyrighted reference material (e.g. `src/refs/`) is tracked in git.
 
 ---

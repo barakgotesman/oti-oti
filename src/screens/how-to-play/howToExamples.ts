@@ -1,9 +1,9 @@
-import { createLayout } from '../engine/constants'
-import { clearCells, emptyBoard, wordCells } from '../engine/grid'
-import { normalize } from '../engine/letters'
-import { mulberry32 } from '../engine/rng'
-import { checkMove, createGame, type CheckResult } from '../engine/rules'
-import { tileFor } from '../engine/tiles'
+import { createLayout } from '../../engine/constants'
+import { clearCells, emptyBoard, wordCells } from '../../engine/grid'
+import { normalize } from '../../engine/letters'
+import { mulberry32 } from '../../engine/rng'
+import { checkMove, createGame, type CheckResult } from '../../engine/rules'
+import { tileFor } from '../../engine/tiles'
 import type {
   Board,
   BoardLayout,
@@ -16,7 +16,7 @@ import type {
   Tile,
   WordLookup,
   WordRef,
-} from '../engine/types'
+} from '../../engine/types'
 
 /** The few words the examples use; the how-to-play screen validates against this instead of the full dictionary. */
 const EXAMPLE_WORDS: ReadonlySet<string> = new Set(['שלום', 'אש', 'הלב', 'דג', 'דגל', 'לא'].map(normalize))

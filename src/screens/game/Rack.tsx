@@ -1,7 +1,7 @@
 import { useDroppable } from '@dnd-kit/core'
-import type { Preview } from '../engine/preview'
-import type { Tile } from '../engine/types'
-import { DraggableTile } from './Tile'
+import type { Preview } from '../../engine/preview'
+import type { Tile } from '../../engine/types'
+import { DraggableTile } from '../../ui/Tile'
 
 interface RackProps {
   tiles: readonly Tile[]

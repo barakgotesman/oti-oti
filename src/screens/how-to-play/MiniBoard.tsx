@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react'
-import { GRID_SIZE, isPedestal, isPlayable, premiumAt } from '../engine/constants'
-import { cellKey, finalLetterCells, inBounds } from '../engine/grid'
-import type { Board, BoardLayout, Placement, Tile } from '../engine/types'
-import { PixelIcon } from './PixelIcon'
-import { TileView, type TileTone } from './Tile'
+import { GRID_SIZE, isPedestal, isPlayable, premiumAt } from '../../engine/constants'
+import { cellKey, finalLetterCells, inBounds } from '../../engine/grid'
+import type { Board, BoardLayout, Placement, Tile } from '../../engine/types'
+import { PixelIcon } from '../../ui/PixelIcon'
+import { TileView, type TileTone } from '../../ui/Tile'
 
 interface MiniBoardProps {
   board: Board

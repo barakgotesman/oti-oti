@@ -1,0 +1,194 @@
+/* Main menu and loading screen. */
+@layer components {
+  /* ---- main menu (after the Bonus title screen) ---- */
+  .menu {
+    position: relative;
+    height: 100dvh;
+    overflow: hidden; /* the page and its background never move; only .menu__scroll scrolls */
+    background:
+      repeating-linear-gradient(0deg, rgb(0 0 0 / 0.1) 0 2px, transparent 2px 4px),
+      radial-gradient(circle at 25% 60%, var(--color-ocean-light), var(--color-ocean) 55%, var(--color-ocean-dark));
+  }
+  .menu__red,
+  .menu__stripe {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .menu__red {
+    background:
+      repeating-linear-gradient(0deg, rgb(0 0 0 / 0.12) 0 2px, transparent 2px 4px),
+      var(--color-brick);
+    clip-path: polygon(40% 0, 100% 0, 100% 100%, 66% 100%);
+  }
+  .menu__stripe {
+    background: repeating-linear-gradient(135deg, var(--color-ink) 0 14px, var(--color-gold) 14px 28px);
+    clip-path: polygon(37% 0, 100% 0, 100% 100%, 63.5% 100%);
+  }
+  /*
+   * The right-hand scroll area. direction:ltr puts its scrollbar on the screen's right edge (an RTL box
+   * would put it on the left); the content inside switches back to RTL. The content is centred when it
+   * fits and simply scrolls, uncut, when the window is too short.
+   */
+  .menu__scroll {
+    position: absolute;
+    top: 0;
+    bottom: var(--strip-h);
+    right: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    width: min(58vw, 760px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    direction: ltr;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-gold) rgb(0 0 0 / 0.35);
+  }
+  .menu__content {
+    direction: rtl;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: clamp(8px, 1.6vh, 14px);
+    align-self: flex-end;
+    width: min(46vw, 560px);
+    margin-block: auto;
+    margin-right: max(3vw, 20px);
+    padding-block: 24px;
+  }
+  .menu__logo {
+    margin-top: clamp(30px, 10vh, 96px); /* room for the cat peeking above the logo */
+  }
+  .menu__mascot {
+    position: absolute;
+    left: -6px;
+    top: calc(var(--tile) * -1.42);
+    z-index: 0;
+    width: auto;
+    height: calc(var(--tile) * 1.75);
+    filter: drop-shadow(3px 3px 0 rgb(0 0 0 / 0.35));
+  }
+  .menu__logo--animated .menu__mascot {
+    animation: mascot-bob 1.7s steps(8) infinite;
+  }
+  .menu__logo-tile {
+    font-size: calc(var(--tile) * 0.7);
+  }
+  /* Each tile hops once per cycle; the per-tile animation-delay makes the hop travel along the word. */
+  .tile--jump {
+    animation: tile-jump 1.7s infinite;
+  }
+  /* Menu idle loop: a quick hop wave through the letters, then a rest before it repeats. */
+  .tile--hop {
+    animation: tile-hop 4s infinite;
+  }
+  .menu__logo--idle .menu__mascot {
+    animation: mascot-bob 2.4s steps(8) infinite;
+  }
+  .loading-dots::after {
+    content: "";
+    animation: dots 1.2s steps(4) infinite;
+  }
+  /*
+   * The bottom key strip, after the original: one row of chunky red keys on a dark band. Everything above it
+   * (content, board art) is laid out in the space that is left.
+   */
+  .menu {
+    --strip-h: clamp(86px, 15vh, 120px);
+  }
+  .menu__strip {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--strip-h);
+    padding-inline: clamp(10px, 3vw, 40px);
+    background: rgb(5 15 40 / 0.92);
+    border-top: 4px solid var(--color-gold);
+    box-shadow: 0 -4px 0 #000;
+  }
+  .menu__keys,
+  .menu__levels-row {
+    display: flex;
+    gap: clamp(8px, 1.2vw, 16px);
+    width: min(100%, 880px);
+  }
+  .menu__key {
+    flex: 1 1 0;
+    min-width: 0;
+    height: clamp(52px, 8.5vh, 70px);
+    padding: 4px 8px;
+    font-family: var(--font-display);
+    font-size: clamp(1.05rem, 1.7vw, 1.45rem);
+    line-height: 1.1;
+    text-wrap: balance;
+    color: #fff;
+    background: #c4161c;
+    border: 3px solid;
+    border-color: #ff8a8a #6e0a0a #6e0a0a #ff8a8a;
+    box-shadow: 0 0 0 2px #000, 4px 4px 0 2px #000;
+    text-shadow: 2px 2px 0 rgb(0 0 0 / 0.55);
+    transition: transform 80ms steps(2);
+  }
+  .menu__key:hover:not(:disabled) {
+    background: #dc2229;
+    transform: translate(-1px, -1px);
+  }
+  .menu__key:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 0 0 0 2px #000, 1px 1px 0 2px #000;
+  }
+  .menu__key:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  .menu__key:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 4px;
+  }
+  /* The main action, and the current difficulty: gold instead of red. */
+  .menu__key--primary {
+    color: var(--color-ink);
+    background: var(--color-gold);
+    border-color: var(--color-gold-light) var(--color-gold-dark) var(--color-gold-dark) var(--color-gold-light);
+    text-shadow: none;
+  }
+  .menu__key--primary:hover:not(:disabled) {
+    background: var(--color-gold-light);
+  }
+  /* The difficulty choice: a second row of keys that pops up just above the strip. */
+  .menu__levels {
+    position: absolute;
+    inset-inline: 0;
+    bottom: calc(100% + 14px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    animation: levels-in 0.22s steps(4);
+  }
+  .menu__levels-row {
+    width: min(100%, 560px);
+  }
+  .menu__levels-hint {
+    padding: 2px 10px;
+    font-size: 0.85rem;
+    color: #fff;
+    background: rgb(5 15 40 / 0.85);
+  }
+
+  /* The title-screen copy of the real board: same classes, same tile sizing rules, tilted a little. */
+  .menu__art {
+    --ring: 0.66;
+    --cell: clamp(24px, min(3.7vw, 5.8vh), 52px);
+    position: absolute;
+    left: 2vw;
+    top: calc((100% - var(--strip-h)) / 2);
+    transform: translateY(-50%) rotate(-12deg);
+    pointer-events: none;
+  }
+}

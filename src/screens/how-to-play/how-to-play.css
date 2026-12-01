@@ -1,0 +1,177 @@
+/* How-to-play screen: a scrolling guide made of window panels. */
+@layer components {
+  /* ---- how-to-play screen: a scrolling guide made of window panels ---- */
+  .howto {
+    position: fixed;
+    inset: 0;
+    overflow-y: auto;
+    background:
+      repeating-linear-gradient(0deg, rgb(0 0 0 / 0.07) 0 2px, transparent 2px 4px),
+      radial-gradient(circle at 50% 30%, #2a78b8, #1b64a0 60%, #14507f);
+  }
+  .howto__bar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px clamp(12px, 4vw, 40px);
+    background: var(--color-navy);
+    border-bottom: 3px solid var(--color-gold);
+  }
+  .howto__content {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    max-width: 860px;
+    margin-inline: auto;
+    padding: 22px 14px 48px;
+  }
+  .howto__section {
+    margin: 0;
+    scroll-margin-top: 80px;
+  }
+  /* Fixed table of contents on the start (right, in RTL) side; hidden when the screen is too narrow to fit it beside the guide. */
+  .howto__toc {
+    position: fixed;
+    z-index: 4;
+    top: 88px;
+    inset-inline-start: 20px;
+    width: 220px;
+    margin: 0;
+  }
+  .howto__toc-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px;
+  }
+  .howto__toc-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 8px;
+    font: inherit;
+    font-size: 0.95rem;
+    text-align: start;
+    color: inherit;
+    background: transparent;
+    border: 2px solid transparent;
+    cursor: pointer;
+  }
+  .howto__toc-link:hover {
+    background: rgb(255 255 255 / 0.1);
+  }
+  .howto__toc-link[aria-current='true'] {
+    color: var(--color-navy);
+    background: var(--color-gold);
+    border-color: #000;
+  }
+  .howto__toc-num {
+    flex: none;
+    min-width: 1.4em;
+    font-weight: 700;
+    text-align: center;
+  }
+  @media (max-width: 1240px) {
+    .howto__toc {
+      display: none;
+    }
+  }
+  .howto__body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+    font-size: 1.05rem;
+    line-height: 1.65;
+  }
+  .howto__list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-inline-start: 22px;
+    list-style: disc;
+  }
+  .howto__figure {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 14px;
+    background: rgb(0 0 0 / 0.25);
+    border: 2px dashed #2a3a68;
+  }
+  .howto__figure figcaption {
+    max-width: 34rem;
+    font-size: 0.92rem;
+    line-height: 1.5;
+    text-align: center;
+    color: rgb(255 255 255 / 0.85);
+  }
+  .howto__pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 14px;
+  }
+  .howto__tiles {
+    --tile: 52px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .howto-board {
+    --bevel: max(2px, calc(var(--cell) * 0.09));
+    display: grid;
+    gap: max(2px, calc(var(--cell) * 0.05));
+    width: max-content;
+    max-width: 100%;
+  }
+  .howto__bonuses {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 10px;
+  }
+  .howto__bonuses li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.95rem;
+    line-height: 1.4;
+  }
+  .howto__bonus-cell {
+    --cell: 46px;
+    --bevel: 3px;
+    flex: none;
+    width: var(--cell);
+    height: var(--cell);
+  }
+  .howto__footer {
+    display: flex;
+    justify-content: center;
+  }
+  .stats-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+  }
+  .stats-table th,
+  .stats-table td {
+    padding: 4px 8px;
+    border-bottom: 1px dashed #2a3a68;
+  }
+  .stats-table thead th {
+    color: var(--color-gold);
+    font-family: var(--font-display);
+  }
+  .stats-table tbody th {
+    text-align: start;
+    font-weight: 500;
+    color: rgb(255 255 255 / 0.7);
+  }
+}

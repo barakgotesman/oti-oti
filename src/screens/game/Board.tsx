@@ -1,11 +1,11 @@
 import { useDroppable } from '@dnd-kit/core'
 import { useMemo, useState } from 'react'
-import { GRID_SIZE, isPedestal, isPlayable, premiumAt } from '../engine/constants'
-import { cellKey, wordCells } from '../engine/grid'
-import type { Board as BoardModel, BoardLayout, BoardTile, Placement, WordRef } from '../engine/types'
-import { PREMIUM_TIPS } from './Panels'
-import { PixelIcon } from './PixelIcon'
-import { DraggableTile, TileView } from './Tile'
+import { GRID_SIZE, isPedestal, isPlayable, premiumAt } from '../../engine/constants'
+import { cellKey, wordCells } from '../../engine/grid'
+import type { Board as BoardModel, BoardLayout, BoardTile, Placement, WordRef } from '../../engine/types'
+import { PREMIUM_TIPS } from '../../ui/premiums'
+import { PixelIcon } from '../../ui/PixelIcon'
+import { DraggableTile, TileView } from '../../ui/Tile'
 
 interface BoardProps {
   board: BoardModel

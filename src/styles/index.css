@@ -1,0 +1,49 @@
+@import "tailwindcss";
+@import "./base.css";
+@import "./tiles.css";
+@import "./animations.css";
+
+/* ---------------------------------------------------------------------------
+   "אותי אותי" — retro 90s DOS look, after the Bonus title screen:
+   ocean-blue board, red backdrop, gold & silver beveled tiles, hard black shadows.
+   --------------------------------------------------------------------------- */
+
+@theme {
+  --font-sans: "Heebo", system-ui, sans-serif;
+  --font-display: "Secular One", "Heebo", sans-serif;
+  --font-led: "VT323", "Courier New", monospace;
+
+  --color-ocean: #1b6aa5;
+  --color-ocean-light: #3c8dc9;
+  --color-ocean-dark: #0d3f6e;
+  --color-brick: #a50d0d;
+  --color-navy: #0b1736;
+  --color-gold: #f5c518;
+  --color-gold-dark: #9a7400;
+  --color-gold-light: #ffe680;
+  --color-silver: #d8d8d8;
+  --color-ink: #111111;
+  --color-good: #46e08a;
+  --color-bad: #ff6b6b;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: var(--font-sans);
+    color: #fff;
+    background:
+      repeating-linear-gradient(0deg, rgb(0 0 0 / 0.1) 0 2px, transparent 2px 4px),
+      linear-gradient(115deg, var(--color-ocean) 0 52%, var(--color-brick) 52% 100%);
+    background-attachment: fixed;
+  }
+  button {
+    cursor: pointer;
+    font-family: inherit;
+  }
+}
+

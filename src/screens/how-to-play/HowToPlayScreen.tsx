@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import {
   FULL_RACK_BONUS,
@@ -6,37 +6,117 @@ import {
   POT_ANTE,
   RACK_SIZE,
   STEAL_BONUS,
-} from '../engine/constants'
-import { cellKey, wordCells } from '../engine/grid'
-import { toDisplayWord } from '../engine/letters'
-import type { CheckResult } from '../engine/rules'
-import { tileFor } from '../engine/tiles'
-import type { Premium } from '../engine/types'
+} from '../../engine/constants'
+import { cellKey, wordCells } from '../../engine/grid'
+import { toDisplayWord } from '../../engine/letters'
+import type { CheckResult } from '../../engine/rules'
+import { tileFor } from '../../engine/tiles'
+import type { Premium } from '../../engine/types'
 import { buildHowToExamples, liftedBoard } from './howToExamples'
 import { MiniBoard } from './MiniBoard'
-import { PREMIUM_TIPS } from './Panels'
-import { PixelIcon } from './PixelIcon'
-import { TileView } from './Tile'
-import { useEscape } from './useEscape'
+import { PREMIUM_TIPS } from '../../ui/premiums'
+import { PixelIcon } from '../../ui/PixelIcon'
+import { TileView } from '../../ui/Tile'
+import { useEscape } from '../../ui/useEscape'
+import './how-to-play.css'
 
 const PREMIUM_ORDER: readonly Premium[] = ['DL', 'TL', 'DW', 'TW', 'GEM', 'START']
+
+/** Section headings in order; the single source for both the section title bars and the table of contents. */
+const SECTION_TITLES: readonly string[] = [
+  'המטרה והלוח',
+  'האותיות והנקודות',
+  'המחסן והתור',
+  'המילה הראשונה',
+  'בניית מילים על הלוח',
+  'משבצות בונוס',
+  'הקופה והיהלום',
+  'גניבת מילה',
+  'בונוס, דילוג וסוף המשחק',
+]
+
+/**
+ * DOM id of a guide section, used as the scroll target of its table-of-contents entry.
+ *
+ * @param n 1-based section number.
+ */
+const sectionId = (n: number) => `howto-section-${n}`
 
 /**
  * A numbered section of the guide.
  *
- * @param props.n Section number shown in the title bar.
- * @param props.title Section heading.
+ * @param props.n 1-based section number; selects the heading from SECTION_TITLES and the anchor id.
  */
-function Section({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+function Section({ n, children }: { n: number; children: ReactNode }) {
   return (
-    <section className="win howto__section">
+    <section id={sectionId(n)} className="win howto__section">
       <h2 className="win__title">
         <span>
-          {n}. {title}
+          {n}. {SECTION_TITLES[n - 1]}
         </span>
       </h2>
       <div className="win__body howto__body">{children}</div>
     </section>
+  )
+}
+
+/**
+ * Fixed table of contents: one clickable entry per section, with the section currently in view highlighted.
+ *
+ * @param props.scrollRoot The scrolling container the sections live in, used to watch which one is visible.
+ */
+function TableOfContents({ scrollRoot }: { scrollRoot: HTMLElement | null }) {
+  const [active, setActive] = useState(1)
+
+  useEffect(() => {
+    if (!scrollRoot) return
+    /**
+     * Picks the last section whose top has scrolled past the reading line near the top of the screen.
+     */
+    const update = () => {
+      const line = scrollRoot.getBoundingClientRect().top + 140
+      let current = 1
+      SECTION_TITLES.forEach((_, i) => {
+        const el = document.getElementById(sectionId(i + 1))
+        if (el && el.getBoundingClientRect().top <= line) current = i + 1
+      })
+      setActive(current)
+    }
+    update()
+    scrollRoot.addEventListener('scroll', update, { passive: true })
+    return () => scrollRoot.removeEventListener('scroll', update)
+  }, [scrollRoot])
+
+  /**
+   * Smoothly scrolls the guide to a section.
+   *
+   * @param n 1-based section number.
+   */
+  const jump = (n: number) => {
+    document.getElementById(sectionId(n))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  return (
+    <nav className="howto__toc win" aria-label="תוכן עניינים">
+      <h2 className="win__title">
+        <span>תוכן עניינים</span>
+      </h2>
+      <ol className="win__body howto__toc-list">
+        {SECTION_TITLES.map((title, i) => (
+          <li key={title}>
+            <button
+              type="button"
+              className="howto__toc-link"
+              aria-current={active === i + 1 ? 'true' : undefined}
+              onClick={() => jump(i + 1)}
+            >
+              <span className="howto__toc-num">{i + 1}</span>
+              {title}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </nav>
   )
 }
 
@@ -91,7 +171,7 @@ function Verdict({ check }: { check: CheckResult }) {
  * The how-to-play screen: every rule of the game explained with real tiles, real board pictures and
  * examples whose points come from the game's own rules. Esc or the buttons go back.
  */
-export function HowToPlay() {
+export function HowToPlayScreen() {
   const navigate = useNavigate()
   const location = useLocation()
   // The page that opened this guide says where "back" goes; a direct visit to the URL goes to the menu.
@@ -99,12 +179,15 @@ export function HowToPlay() {
   const close = () => navigate(from === 'game' ? '/game' : '/')
   useEscape(close)
   const ex = useMemo(() => buildHowToExamples(), [])
+  // State (not a ref) so the table of contents re-subscribes once the scroll container exists.
+  const [root, setRoot] = useState<HTMLElement | null>(null)
 
   const backLabel = from === 'game' ? 'חזרה למשחק' : 'חזרה לתפריט'
   const hot = new Set(wordCells(ex.steal.victim).map((c) => cellKey(c.row, c.col)))
 
   return (
-    <main className="howto">
+    <main className="howto" ref={setRoot}>
+      <TableOfContents scrollRoot={root} />
       <header className="howto__bar">
         <h1 className="font-display text-3xl text-gold [text-shadow:3px_3px_0_#000]">איך משחקים?</h1>
         <button className="btn btn--grey" onClick={close}>
@@ -113,7 +196,7 @@ export function HowToPlay() {
       </header>
 
       <div className="howto__content">
-        <Section n={1} title="המטרה והלוח">
+        <Section n={1}>
           <p>
             אתה וחתולי בונים מילים בעברית על לוח משותף אחד, כמו בתשבץ. מי שצובר יותר נקודות כשהמשחק נגמר – מנצח.
           </p>
@@ -137,7 +220,7 @@ export function HowToPlay() {
           </Figure>
         </Section>
 
-        <Section n={2} title="האותיות והנקודות">
+        <Section n={2}>
           <p>
             כל אות היא אריח. המספר הקטן בפינה הוא <strong>ערך האות</strong> בנקודות: אותיות נפוצות שוות פחות,
             אותיות נדירות שוות יותר (עד 5).
@@ -154,7 +237,7 @@ export function HowToPlay() {
           </Figure>
         </Section>
 
-        <Section n={3} title="המחסן והתור">
+        <Section n={3}>
           <p>
             במחסן שלך תמיד {RACK_SIZE} אותיות. בכל תור אתה מניח אות אחת או יותר על הלוח ואז מושך מהשקית עד שחזרת
             ל־{RACK_SIZE}.
@@ -170,7 +253,7 @@ export function HowToPlay() {
           </ul>
         </Section>
 
-        <Section n={4} title="המילה הראשונה">
+        <Section n={4}>
           <p>
             המילה הראשונה במשחק חייבת לעבור דרך אחד מ<strong>ארבעת כוכבי הפתיחה</strong> במרכז הלוח. אפשר להניח
             אותה לרוחב או לאורך. הכוכבים מכפילים את המילה פעם אחת.
@@ -190,7 +273,7 @@ export function HowToPlay() {
           </Figure>
         </Section>
 
-        <Section n={5} title="בניית מילים על הלוח">
+        <Section n={5}>
           <ul className="howto__list">
             <li>כל האותיות שמניחים בתור אחד חייבות להיות <strong>בשורה אחת או בעמודה אחת</strong>, בלי רווחים.</li>
             <li>המילה חייבת <strong>להתחבר</strong> לאותיות שכבר על הלוח.</li>
@@ -229,7 +312,7 @@ export function HowToPlay() {
           </div>
         </Section>
 
-        <Section n={6} title="משבצות בונוס">
+        <Section n={6}>
           <p>
             הבונוסים יושבים על הבמות שסביב הלוח. הם עובדים <strong>רק על אותיות חדשות</strong> שהנחת בתור הזה, לא
             על אותיות שכבר היו על הלוח.
@@ -259,7 +342,7 @@ export function HowToPlay() {
           </Figure>
         </Section>
 
-        <Section n={7} title="הקופה והיהלום">
+        <Section n={7}>
           <p>
             כל מהלך מוסיף {POT_ANTE} נקודות ל<strong>קופה</strong> המשותפת. מי שמניח אות על <strong>יהלום</strong>{' '}
             לוקח את כל הקופה, כולל התוספת של המהלך שלו.
@@ -285,7 +368,7 @@ export function HowToPlay() {
           </Figure>
         </Section>
 
-        <Section n={8} title="גניבת מילה">
+        <Section n={8}>
           <p>
             זו הדרך לקחת נקודות מהיריב. מילה של חתולי שמהבהבת באדום ניתנת לגנבה: לוחצים עליה, והאותיות שלה עולות
             אליך.
@@ -332,7 +415,7 @@ export function HowToPlay() {
           </div>
         </Section>
 
-        <Section n={9} title="בונוס, דילוג וסוף המשחק">
+        <Section n={9}>
           <ul className="howto__list">
             <li>
               <strong>בונוס:</strong> מניחים את כל {RACK_SIZE} האותיות במהלך אחד? מקבלים עוד +{FULL_RACK_BONUS}.

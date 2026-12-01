@@ -1,0 +1,117 @@
+/* Shared window, button, LED and misc UI styles. */
+@layer components {
+  /* ---- windows (panels) ---- */
+  .win {
+    background: var(--color-navy);
+    border: 3px solid var(--color-gold);
+    box-shadow: 6px 6px 0 #000;
+  }
+  .win__title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 3px 10px;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    letter-spacing: 0.04em;
+    color: var(--color-ink);
+    background: var(--color-gold);
+  }
+  .win__body {
+    padding: 12px;
+  }
+  .hazard {
+    height: 12px;
+    background: repeating-linear-gradient(135deg, var(--color-ink) 0 10px, var(--color-gold) 10px 20px);
+    border-block: 2px solid var(--color-ink);
+  }
+
+  /* ---- buttons: chunky DOS keys ---- */
+  .btn {
+    padding: 7px 16px;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    color: var(--color-ink);
+    background: var(--color-gold);
+    border: 2px solid;
+    border-color: var(--color-gold-light) var(--color-gold-dark) var(--color-gold-dark) var(--color-gold-light);
+    box-shadow: 3px 3px 0 #000;
+    transition: transform 80ms steps(2);
+  }
+  .btn:hover:not(:disabled) {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 #000;
+  }
+  .btn:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 #000;
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  .btn:focus-visible,
+  select:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 2px;
+  }
+  .btn--go {
+    background: var(--color-good);
+    border-color: #b9ffd7 #1c8c50 #1c8c50 #b9ffd7;
+    padding-inline: 26px;
+  }
+  .btn--grey {
+    background: var(--color-silver);
+    border-color: #fff #7d7d7d #7d7d7d #fff;
+  }
+
+  /* ---- misc UI ---- */
+  .tray {
+    --tile: clamp(34px, calc(var(--cell) * 0.95), 56px);
+    display: grid;
+    grid-template-columns: repeat(2, var(--tile));
+    justify-content: center;
+    gap: 6px;
+    min-height: calc(4 * var(--tile) + 3 * 6px + 16px); /* room for a full rack of seven in two columns */
+    padding: 8px;
+    background: #061024;
+    border: 3px inset #3a4a78;
+  }
+  .tray--over {
+    background: #12306a;
+  }
+  .stat {
+    padding: 6px 10px;
+    text-align: center;
+    background: #061024;
+    border: 2px solid #3a4a78;
+  }
+  .stat__label {
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    color: #9fb2e0;
+  }
+  .stat__value {
+    font-family: var(--font-display);
+    font-size: 1.7rem;
+    line-height: 1.1;
+    color: var(--color-gold);
+  }
+  .player-card {
+    padding: 8px 10px;
+    background: #061024;
+    border: 2px solid #3a4a78;
+  }
+  .player-card--active {
+    border-color: var(--color-good);
+    box-shadow: 0 0 0 2px var(--color-good);
+  }
+  .log-item {
+    padding: 4px 0;
+    font-size: 0.92rem;
+    border-bottom: 1px dashed #2a3a68;
+  }
+  .score-pop {
+    animation: score-pop 1.2s steps(8) forwards;
+  }
+}
