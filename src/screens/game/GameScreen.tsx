@@ -8,7 +8,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { useAudioStore, useSfx } from '../../audio/sfx'
 import { DIFFICULTY_LABELS } from '../../bot/config'
@@ -27,6 +27,7 @@ import { AfterTurnDialog } from './dialogs/AfterTurnDialog'
 import { InfoDialog } from './dialogs/InfoDialog'
 import { StartDialog } from './dialogs/StartDialog'
 import { LettersDialog } from './dialogs/LettersDialog'
+import { WoolDialog } from './dialogs/WoolDialog'
 import { GameOverDialog } from './GameOverDialog'
 import { PlayerPanel } from './hud/PlayerPanel'
 import { TopBar } from './hud/TopBar'
@@ -84,6 +85,11 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
     lift,
     setup,
   )
+  /** A wool ball put on a square (by drag or click) opens the letter picker, and the cat meows. */
+  const choosing = store.choosingWool !== null
+  useEffect(() => {
+    if (choosing) play('meow')
+  }, [choosing, play])
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
 
   const names = [game.players[0].name, game.players[1].name] as const
@@ -245,6 +251,7 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
       </main>
 
       {store.announcing && game.status === 'playing' && <StartDialog setup={setup} onStart={store.beginPlay} />}
+      {store.choosingWool !== null && <WoolDialog onChoose={store.chooseWool} onCancel={store.cancelWool} />}
       {dialog === 'letters' && <LettersDialog onClose={() => setDialog(null)} />}
       {dialog === 'info' && (
         <InfoDialog

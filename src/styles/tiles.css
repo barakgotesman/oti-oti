@@ -31,6 +31,26 @@
     font-weight: 700;
     opacity: 0.75;
   }
+  /* Wool ball (כדור צמר): a wild tile, drawn as a ball of wool until a letter is chosen for it. */
+  .tile--wool {
+    --tile-bg: #ffd9e6;
+    --tile-hi: #ffffff;
+    --tile-lo: #c25a82;
+  }
+  .tile__wool {
+    width: 82%;
+    height: 82%;
+  }
+  .tile__badge {
+    position: absolute;
+    left: 2px;
+    bottom: 1px;
+    width: 34%;
+    height: 34%;
+  }
+  .wool-icon {
+    display: block;
+  }
   .tile--silver {
     --tile-bg: var(--color-silver);
     --tile-hi: #ffffff;

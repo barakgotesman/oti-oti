@@ -4,13 +4,14 @@ import { decideBotMove, planBotTurn } from '../bot/search'
 import { thinkDuration } from '../bot/thinking'
 import type { Dictionary } from '../dictionary'
 import { loadDictionary } from '../dictionary/loader'
-import { LOCKED_REASON } from '../engine/constants'
+import { LOCKED_REASON, WOOL_BALLS } from '../engine/constants'
 import { clearCells, inBounds, isLocked, wordCells } from '../engine/grid'
 import { mulberry32, type Rng } from '../engine/rng'
 import { applyMove, createGame } from '../engine/rules'
-import type { Board, GameEvent, GameState, LockValue, Move, Placement, Tile, WordRef } from '../engine/types'
+import { bindWool } from '../engine/tiles'
+import type { BaseLetter, Board, GameEvent, GameState, LockValue, Move, Placement, Tile, WordRef } from '../engine/types'
 import { deserializeGame, serializeGame, type SavedGame } from './persistence'
-import { botConfigFor, defaultSetup, isHuman, sanitizeSetup, seatNames, type GameSetup } from './setup'
+import { botConfigFor, defaultSetup, humanCount, isHuman, sanitizeSetup, seatNames, type GameSetup } from './setup'
 
 /** A stolen word that has been lifted off the board; its tiles must all be laid down again. */
 export interface Lift {
@@ -29,6 +30,8 @@ interface GameStore {
   lift: Lift | null
   /** Tile picked by click, waiting for a square to be clicked (the click alternative to dragging). */
   selectedTileId: number | null
+  /** A wool ball just put on a square, waiting for the player to choose its letter; null when none. */
+  choosingWool: { readonly tileId: number; readonly row: number; readonly col: number } | null
   /** The lock picked by click, waiting for a square (null when none is selected). */
   lockValue: LockValue | null
   message: string | null
@@ -61,6 +64,10 @@ interface GameStore {
   placeTile: (tileId: number, row: number, col: number) => boolean
   clickCell: (row: number, col: number) => boolean
   unplaceTile: (tileId: number) => void
+  /** Gives the wool ball waiting on a square the chosen letter and lays it there. */
+  chooseWool: (letter: BaseLetter) => void
+  /** Takes the wool ball back without choosing a letter. */
+  cancelWool: () => void
   liftWord: (victim: WordRef) => void
   recall: () => void
   submit: () => void
@@ -154,6 +161,7 @@ const idle = {
   selectedTileId: null,
   message: null,
   lockValue: null as LockValue | null,
+  choosingWool: null as GameStore['choosingWool'],
 }
 
 /** The board as the player sees it while a stolen word is lifted off. */
@@ -239,7 +247,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     startGame: (setup) => {
       epoch++
-      const game = createGame(newRng(), seatNames(setup))
+      const game = createGame(newRng(), seatNames(setup), humanCount(setup) === 2 ? WOOL_BALLS : 0)
       const startedAt = Date.now()
       wakeBot?.()
       rememberSetup(setup)
@@ -262,6 +270,16 @@ export const useGameStore = create<GameStore>((set, get) => {
         visibleBoard(game, lift)[row][col] !== null ||
         pending.some((p) => p.row === row && p.col === col && p.tile.id !== tileId)
       if (occupied) return false
+      if (tile.wild === true && tile.bound !== true) {
+        // A wool ball already resting on the board keeps its letter when moved; a new one asks for a letter.
+        const resting = pending.find((p) => p.tile.id === tileId)
+        if (resting === undefined) {
+          set({ choosingWool: { tileId, row, col }, selectedTileId: null, message: null })
+          return false
+        }
+        set({ pending: [...pending.filter((p) => p.tile.id !== tileId), { row, col, tile: resting.tile }], selectedTileId: null, message: null })
+        return true
+      }
       set({
         pending: [...pending.filter((p) => p.tile.id !== tileId), { row, col, tile }],
         selectedTileId: null,
@@ -277,6 +295,21 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     unplaceTile: (tileId) =>
       set({ pending: get().pending.filter((p) => p.tile.id !== tileId), message: null }),
+
+    chooseWool: (letter) => {
+      const { game, lift, pending, choosingWool } = get()
+      if (game === null || choosingWool === null) return
+      const ball = handTiles(game, lift).find((t) => t.id === choosingWool.tileId)
+      if (ball === undefined) return
+      const { row, col } = choosingWool
+      set({
+        pending: [...pending.filter((p) => p.tile.id !== ball.id), { row, col, tile: bindWool(ball, letter) }],
+        choosingWool: null,
+        message: null,
+      })
+    },
+
+    cancelWool: () => set({ choosingWool: null }),
 
     liftWord: (victim) => {
       const { game, pending } = get()

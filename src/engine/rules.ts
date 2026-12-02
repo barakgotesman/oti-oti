@@ -41,8 +41,19 @@ function draw(rack: readonly Tile[], bag: readonly Tile[]): { rack: Tile[]; bag:
   return { rack: [...rack, ...bag.slice(0, need)], bag: bag.slice(need) }
 }
 
-export function createGame(rng: Rng, names: readonly [string, string] = ['אתה', 'חתולי']): GameState {
-  const bag = createBag(rng)
+/**
+ * Starts a game: shuffled bag, a full rack for each player and a random board.
+ *
+ * @param rng Source of randomness.
+ * @param names Display names, in seat order.
+ * @param woolBalls Wool balls (wild tiles) to put in the bag; only a game of two people has them.
+ */
+export function createGame(
+  rng: Rng,
+  names: readonly [string, string] = ['אתה', 'חתולי'],
+  woolBalls = 0,
+): GameState {
+  const bag = createBag(rng, woolBalls)
   const a = draw([], bag)
   const b = draw([], a.bag)
   const player = (id: PlayerId, rack: Tile[]): PlayerState => ({
@@ -122,7 +133,12 @@ export function checkMove(
   const rackById = new Map(me.rack.map((t) => [t.id, t]))
   const rackTilesUsed = placements.map((p) => p.tile).filter((t) => !victimIds.has(t.id))
   for (const tile of rackTilesUsed) {
-    if (rackById.get(tile.id)?.letter !== tile.letter) return fail('האותיות אינן במחסן שלך')
+    const held = rackById.get(tile.id)
+    if (held?.wild === true) {
+      if (tile.wild !== true || tile.bound !== true || tile.points !== 0) return fail('בחר אות לכדור הצמר')
+    } else if (held?.letter !== tile.letter || tile.wild === true) {
+      return fail('האותיות אינן במחסן שלך')
+    }
   }
   if (move.kind === 'steal' && rackTilesUsed.length === 0) return fail('בגניבה חייבים להוסיף אות מהמחסן')
 

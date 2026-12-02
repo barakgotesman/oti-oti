@@ -1,6 +1,7 @@
 import { useDraggable } from '@dnd-kit/core'
 import type { HTMLAttributes, Ref } from 'react'
 import type { Tile as TileModel } from '../engine/types'
+import { WoolIcon } from './WoolIcon'
 
 export type TileTone = 'rack' | 'lifted' | 'silver' | 'bot'
 
@@ -17,12 +18,27 @@ interface TileViewProps extends HTMLAttributes<HTMLDivElement> {
   innerRef?: Ref<HTMLDivElement>
 }
 
-/** A tile with no behaviour of its own: used on the board, in the drag overlay and in the logo. */
+/**
+ * A tile with no behaviour of its own: used on the board, in the drag overlay and in the logo. A wool ball
+ * (כדור צמר) shows a ball of wool until its letter is chosen, then the letter with a small wool badge.
+ */
 export function TileView({ tile, tone = 'rack', innerRef, className = '', ...rest }: TileViewProps) {
+  const unbound = tile.wild === true && tile.bound !== true
   return (
-    <div ref={innerRef} className={`tile ${TONE_CLASS[tone]} ${className}`} {...rest}>
-      {tile.letter}
-      <span className="tile__points">{tile.points}</span>
+    <div
+      ref={innerRef}
+      className={`tile ${unbound ? 'tile--wool' : TONE_CLASS[tone]} ${className}`}
+      {...rest}
+      {...(tile.wild === true ? { title: 'כדור צמר: מחליף כל אות, שווה 0' } : {})}
+    >
+      {unbound ? (
+        <WoolIcon className="tile__wool" />
+      ) : (
+        <>
+          {tile.letter}
+          {tile.wild === true ? <WoolIcon className="tile__badge" /> : <span className="tile__points">{tile.points}</span>}
+        </>
+      )}
     </div>
   )
 }

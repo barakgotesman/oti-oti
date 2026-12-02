@@ -7,6 +7,7 @@ import {
   POT_ANTE,
   RACK_SIZE,
   STEAL_BONUS,
+  WOOL_BALLS,
 } from '../../engine/constants'
 import { cellKey, wordCells } from '../../engine/grid'
 import type { CheckResult } from '../../engine/rules'
@@ -452,6 +453,10 @@ export function HowToPlayScreen() {
             </li>
             <li>
               <strong>דילוג:</strong> ״דלג״ מוותר על התור.
+            </li>
+            <li>
+              <strong>כדור צמר:</strong> במשחק של שני שחקנים אנושיים יש בשקית {WOOL_BALLS} כדורי צמר. כדור צמר מחליף
+              כל אות לבחירתך (בוחרים אחרי שמניחים אותו על הלוח) ושווה 0 נקודות. מול חתול אין כדורי צמר.
             </li>
             <li>
               <strong>סוף המשחק:</strong> כשהשקית והמחסן ריקים, אחרי {MAX_CONSECUTIVE_PASSES} דילוגים או החלפות

@@ -20,6 +20,8 @@ export const FULL_RACK_BONUS = 20
 export const MAX_CONSECUTIVE_PASSES = 4
 /** The locks (מנעולים) each player starts with: two 3-turn locks and one 5-turn lock. */
 export const LOCK_VALUES: readonly LockValue[] = [3, 3, 5]
+/** How many wool balls (כדורי צמר, the wild tiles) the bag holds in a game of two people. */
+export const WOOL_BALLS = 2
 /** Shown when a move would put a letter on a locked square. */
 export const LOCKED_REASON = 'המשבצת נעולה במנעול'
 

@@ -1,6 +1,8 @@
 import { DISTRIBUTION } from '../../../engine/tiles'
 import type { BaseLetter } from '../../../engine/types'
+import { WOOL_BALLS } from '../../../engine/constants'
 import { Modal } from '../../../ui/Modal'
+import { WoolIcon } from '../../../ui/WoolIcon'
 
 /**
  * "טבלת אותיות": every letter with its point value and how many copies the bag holds.
@@ -25,6 +27,10 @@ export function LettersDialog({ onClose }: { onClose: () => void }) {
           </div>
         ))}
       </div>
+      <p className="mt-3 flex items-center gap-2 text-sm text-white/80">
+        <WoolIcon style={{ width: 28, height: 28 }} />
+        כדור צמר ×{WOOL_BALLS}: רק במשחק של שני שחקנים. מחליף כל אות לבחירתך, שווה 0 נקודות.
+      </p>
     </Modal>
   )
 }

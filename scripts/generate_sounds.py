@@ -59,6 +59,25 @@ def note(semitones_from_a4: float) -> float:
     return 440.0 * 2 ** (semitones_from_a4 / 12)
 
 
+def meow(length: float = 0.55) -> list[float]:
+    """A cat's "me-ow": a pitch that glides up then down, with harmonics shaped by a formant that sweeps like a vowel."""
+    samples = []
+    phase = 0.0
+    for i in range(int(length * RATE)):
+        t = i / length / RATE  # 0..1 across the sound
+        pitch = 420 + 380 * math.sin(math.pi * min(1.0, t * 1.15) ** 0.8) - 120 * t  # up fast, then down
+        pitch *= 1 + 0.012 * math.sin(2 * math.pi * 28 * t * length)  # a slight wobble
+        phase += 2 * math.pi * pitch / RATE
+        formant = 600 + 1500 * math.sin(math.pi * t) ** 1.5  # "eh" -> "ah" -> "ooh"
+        value = 0.0
+        for k in range(1, 9):
+            gain = math.exp(-(((k * pitch - formant) / 700) ** 2)) / k**0.5
+            value += gain * math.sin(k * phase)
+        envelope = min(1.0, t / 0.08) * (1 - t) ** 0.7
+        samples.append(value * envelope)
+    return samples
+
+
 # Tile picked up: a short wooden clack.
 save("pickup", render([(0, 0.05, "noise", 0, 0.5), (0, 0.07, "tri", 180, 0.7)]))
 # Tile dropped onto a square: a firmer, lower snap.
@@ -81,6 +100,8 @@ jingle = [(i * 0.09, 0.14, "square", note(s), 0.33) for i, s in enumerate([3, 7,
 jingle += [(0.62, 0.8, "tri", note(s), 0.4) for s in [15, 19, 22, 27]]
 jingle += [(0.7 + i * 0.1, 0.12, "sine", note(s), 0.3) for i, s in enumerate([34, 39, 43])]
 save("happy", render(jingle))
+# Wool ball (wild tile) laid on a square: a cat's meow.
+save("meow", meow())
 # Pot collected: coin shower.
 save("pot", render([(i * 0.045, 0.09, "square", note(19 + (i % 3) * 4), 0.35) for i in range(9)]))
 # Bot's turn starts: soft tick.

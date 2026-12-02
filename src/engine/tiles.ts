@@ -48,7 +48,13 @@ export function tileFor(letter: string, id: number): Tile {
   return { id, letter: base, points: DISTRIBUTION[base].points }
 }
 
-export function createBag(rng: Rng): Tile[] {
+/**
+ * A fresh shuffled bag with the full letter distribution.
+ *
+ * @param rng Source of randomness.
+ * @param woolBalls How many wool balls (wild tiles) to add; 0 unless two people play.
+ */
+export function createBag(rng: Rng, woolBalls = 0): Tile[] {
   const tiles: Tile[] = []
   let id = 0
   for (const [letter, spec] of Object.entries(DISTRIBUTION) as [BaseLetter, LetterSpec][]) {
@@ -56,5 +62,25 @@ export function createBag(rng: Rng): Tile[] {
       tiles.push({ id: id++, letter, points: spec.points })
     }
   }
+  for (let i = 0; i < woolBalls; i++) tiles.push(woolBall(id++))
   return shuffle(tiles, rng)
+}
+
+/**
+ * An unbound wool ball (כדור צמר). Its `letter` is only a placeholder until a player binds it.
+ *
+ * @param id Unique tile id.
+ */
+export function woolBall(id: number): Tile {
+  return { id, letter: 'א', points: 0, wild: true }
+}
+
+/**
+ * The wool ball standing for a chosen letter, as it sits on the board (same id, still worth 0).
+ *
+ * @param ball The wool ball from the rack.
+ * @param letter The letter it stands for; a final form is folded to its base form.
+ */
+export function bindWool(ball: Tile, letter: string): Tile {
+  return { ...ball, letter: normalize(letter) as BaseLetter, points: 0, wild: true, bound: true }
 }

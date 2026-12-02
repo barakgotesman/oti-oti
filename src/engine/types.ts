@@ -10,6 +10,13 @@ export interface Tile {
   readonly id: number
   readonly letter: BaseLetter
   readonly points: number
+  /**
+   * A wool ball (כדור צמר): worth 0 points and may stand for any letter, chosen by the player who lays it.
+   * Only exists in games of two people.
+   */
+  readonly wild?: boolean
+  /** A wool ball whose letter has been chosen (`letter` is that letter); in a rack it is still unbound. */
+  readonly bound?: boolean
 }
 
 export type PlayerId = 0 | 1
