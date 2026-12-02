@@ -11,7 +11,7 @@ import {
 } from '../../engine/constants'
 import { cellKey, wordCells } from '../../engine/grid'
 import type { CheckResult } from '../../engine/rules'
-import { tileFor } from '../../engine/tiles'
+import { bindWool, tileFor, woolBall } from '../../engine/tiles'
 import type { Premium } from '../../engine/types'
 import { buildHowToExamples, liftedBoard } from './howToExamples'
 import { MiniBoard } from './MiniBoard'
@@ -19,6 +19,7 @@ import { PREMIUM_TIPS } from '../../ui/premiums'
 import { PixelIcon } from '../../ui/PixelIcon'
 import { LockIcon } from '../../ui/LockIcon'
 import { TileView } from '../../ui/Tile'
+import { WoolIcon } from '../../ui/WoolIcon'
 import { useEscape } from '../../ui/useEscape'
 import './how-to-play.css'
 
@@ -247,6 +248,12 @@ export function HowToPlayScreen() {
           <Figure caption="מחסן לדוגמה.">
             <TileRow letters="שלומדגא" />
           </Figure>
+          <Figure caption="כדור צמר במחסן, ואחרי שהונח על הלוח ונבחרה לו האות ג: הוא נראה כמו האות, עם תג צמר קטן, ושווה 0.">
+            <div className="howto__tiles">
+              <TileView tile={woolBall(900)} />
+              <TileView tile={bindWool(woolBall(901), 'ג')} />
+            </div>
+          </Figure>
           <ul className="howto__list">
             <li>גרור אות מהמחסן אל משבצת בלוח, או לחץ על האות ואז על המשבצת.</li>
             <li>לחיצה על אות שכבר הנחת מחזירה אותה למחסן. ״החזר הכל״ (או Esc) מחזיר את כולן.</li>
@@ -455,7 +462,7 @@ export function HowToPlayScreen() {
               <strong>דילוג:</strong> ״דלג״ מוותר על התור.
             </li>
             <li>
-              <strong>כדור צמר:</strong> במשחק של שני שחקנים אנושיים יש בשקית {WOOL_BALLS} כדורי צמר. כדור צמר מחליף
+              <strong>כדור צמר <WoolIcon className="inline-block h-5 w-5 align-text-bottom" />:</strong> במשחק של שני שחקנים אנושיים יש בשקית {WOOL_BALLS} כדורי צמר. כדור צמר מחליף
               כל אות לבחירתך (בוחרים אחרי שמניחים אותו על הלוח) ושווה 0 נקודות. מול חתול אין כדורי צמר.
             </li>
             <li>
