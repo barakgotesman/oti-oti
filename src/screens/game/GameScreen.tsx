@@ -25,6 +25,7 @@ import { Board } from './Board'
 import { BotPanel } from './BotPanel'
 import { AfterTurnDialog } from './dialogs/AfterTurnDialog'
 import { InfoDialog } from './dialogs/InfoDialog'
+import { PauseDialog } from './dialogs/PauseDialog'
 import { StartDialog } from './dialogs/StartDialog'
 import { LettersDialog } from './dialogs/LettersDialog'
 import { WoolDialog } from './dialogs/WoolDialog'
@@ -70,6 +71,13 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
   const play = useSfx()
   const muted = useAudioStore((s) => s.muted)
   const toggleMuted = useAudioStore((s) => s.toggleMuted)
+  const setGamePaused = useAudioStore((s) => s.setGamePaused)
+  const paused = useGameStore((s) => s.pausedAt !== null)
+  // The soundtrack is silent while the game is paused, and never left silenced when the screen closes.
+  useEffect(() => {
+    setGamePaused(paused)
+    return () => setGamePaused(false)
+  }, [paused, setGamePaused])
   const navigate = useNavigate()
   /** The tile being dragged and its on-screen size, so the floating copy matches the original exactly. */
   const [dragging, setDragging] = useState<{ tile: Tile; size: number } | null>(null)
@@ -210,13 +218,15 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
           moves={game.turnNumber - 1}
           bagCount={game.bag.length}
           startedAt={store.startedAt}
-          endedAt={store.endedAt}
+          endedAt={store.endedAt ?? store.pausedAt}
           muted={muted}
           myTurn={myTurn}
           canExchange={game.bag.length >= RACK_SIZE}
           onToggleMuted={toggleMuted}
           onMenu={() => navigate('/')}
           onExchange={store.exchange}
+          onPause={store.pause}
+          canPause={game.status === 'playing' && !store.announcing}
           onLetters={() => setDialog('letters')}
           onInfo={() => setDialog('info')}
           onEndGame={store.endGame}
@@ -250,6 +260,7 @@ function GameLayout({ game, dict, shaking }: GameLayoutProps) {
         </div>
       </main>
 
+      {store.pausedAt !== null && <PauseDialog onResume={store.resume} />}
       {store.announcing && game.status === 'playing' && <StartDialog setup={setup} onStart={store.beginPlay} />}
       {store.choosingWool !== null && <WoolDialog onChoose={store.chooseWool} onCancel={store.cancelWool} />}
       {dialog === 'letters' && <LettersDialog onClose={() => setDialog(null)} />}

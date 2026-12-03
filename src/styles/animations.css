@@ -3,6 +3,22 @@
   0% { transform: translateY(-14px); }
   100% { transform: translateY(0); }
 }
+@keyframes pause-roll {
+  from { transform: translateX(0) rotate(0deg); }
+  to { transform: translateX(var(--roll)) rotate(720deg); }
+}
+@keyframes pause-shadow {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--roll)); }
+}
+@keyframes pause-sway {
+  from { transform: rotate(-3deg); }
+  to { transform: rotate(3deg); }
+}
+@keyframes pause-look {
+  from { transform: translateX(-3px); }
+  to { transform: translateX(3px); }
+}
 @keyframes mascot-bob {
   0%, 100% { transform: translateY(0) rotate(-3deg); }
   50% { transform: translateY(-10px) rotate(3deg); }
@@ -158,6 +174,10 @@
   .cell--fired::after,
   .score-pop,
   .tile--hot,
+  .pause-scene .mascot__head,
+  .pause-scene .mascot__eyes,
+  .pause-scene__ball,
+  .pause-scene__shadow,
   .mascot--thinking .mascot__head,
   .mascot--amazed .mascot__head,
   .mascot--scared .mascot__head,

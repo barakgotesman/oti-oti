@@ -16,7 +16,11 @@ const FADE_IN_MS = 600
  */
 export function MusicPlayer() {
   const muted = useAudioStore((s) => s.muted)
-  const held = useAudioStore((s) => s.musicHeld)
+  const jingle = useAudioStore((s) => s.musicHeld)
+  const gamePaused = useAudioStore((s) => s.gamePaused)
+  const held = jingle || gamePaused
+  const volume = useAudioStore((s) => s.volume)
+  const level = useRef(MUSIC_VOLUME * volume)
   const audio = useRef<HTMLAudioElement | null>(null)
   const unlocked = useRef(false)
   const silentNow = useRef(muted || held)
@@ -25,7 +29,7 @@ export function MusicPlayer() {
   useEffect(() => {
     const element = new Audio(SOUNDTRACK_URL)
     element.loop = true
-    element.volume = MUSIC_VOLUME
+    element.volume = level.current
     element.preload = 'auto'
     audio.current = element
 
@@ -63,11 +67,17 @@ export function MusicPlayer() {
     const started = Date.now()
     fade.current = setInterval(() => {
       const progress = Math.min(1, (Date.now() - started) / FADE_IN_MS)
-      element.volume = MUSIC_VOLUME * progress
+      element.volume = level.current * progress
       if (progress === 1) clearInterval(fade.current)
     }, 50)
     return () => clearInterval(fade.current)
   }, [muted, held])
+
+  /** Follows the master volume slider live; a running fade-in picks up the new level too. */
+  useEffect(() => {
+    level.current = MUSIC_VOLUME * volume
+    if (audio.current !== null && !silentNow.current) audio.current.volume = level.current
+  }, [volume])
 
   return null
 }

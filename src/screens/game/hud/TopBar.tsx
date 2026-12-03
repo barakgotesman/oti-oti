@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { VolumeSlider } from '@/ui/VolumeSlider'
 import { BagGate } from './BagGate'
 import { GameClock } from './GameClock'
 import { Led } from './Led'
@@ -17,6 +18,9 @@ interface TopBarProps {
   onToggleMuted: () => void
   onMenu: () => void
   onExchange: () => void
+  onPause: () => void
+  /** Whether the game can be paused right now (it is under way and no announcement is up). */
+  canPause: boolean
   onLetters: () => void
   onInfo: () => void
   onEndGame: () => void
@@ -48,6 +52,9 @@ export function TopBar(props: TopBarProps) {
         <button className="btn btn--ui" disabled={!props.myTurn || !props.canExchange} onClick={props.onExchange}>
           החלפת אותיות
         </button>
+        <button className="btn btn--ui" disabled={!props.canPause} onClick={props.onPause}>
+          ⏸ השהיה
+        </button>
         <button className="btn btn--ui" onClick={props.onInfo}>
           מקרא ויומן
         </button>
@@ -66,6 +73,7 @@ export function TopBar(props: TopBarProps) {
         <button className="btn btn--ui" onClick={props.onToggleMuted} aria-pressed={props.muted} aria-label="צליל">
           {props.muted ? '🔇' : '🔊'}
         </button>
+        <VolumeSlider />
       </nav>
 
       <div className="topbar__leds">

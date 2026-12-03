@@ -149,3 +149,37 @@
     animation: score-pop 1.2s steps(8) forwards;
   }
 }
+
+/* Master volume meter (ui/VolumeSlider.tsx): a row of chunky LED blocks in a dark inset tray, like the rack tray. */
+.volume {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 3px;
+  padding: 5px;
+  vertical-align: middle;
+  background: #061024;
+  border: 3px inset #3a4a78;
+  box-shadow: 3px 3px 0 #000;
+  cursor: pointer;
+}
+.volume__bar {
+  width: 9px;
+  min-height: 20px;
+  padding: 0;
+  background: #1a2650;
+  border: 1px solid #0a1230;
+  /* Taller toward the loud end, like a classic volume ramp. */
+  height: calc(10px + var(--step) * 2.4px);
+  align-self: flex-end;
+}
+.volume__bar--on {
+  background: var(--color-gold);
+  border-color: var(--color-gold-light) var(--color-gold-dark) var(--color-gold-dark) var(--color-gold-light);
+}
+.volume__bar:hover {
+  background: var(--color-gold-light);
+}
+.volume:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}

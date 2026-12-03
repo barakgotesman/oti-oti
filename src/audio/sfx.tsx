@@ -14,13 +14,31 @@ function readMuted(): boolean {
   }
 }
 
+const VOLUME_KEY = 'oti-oti:volume'
+
+/** Reads the saved master volume (0 to 1); full volume when nothing valid is stored. */
+function readVolume(): number {
+  try {
+    const saved = Number(window.localStorage.getItem(VOLUME_KEY))
+    return window.localStorage.getItem(VOLUME_KEY) !== null && saved >= 0 && saved <= 1 ? saved : 1
+  } catch {
+    return 1
+  }
+}
+
 /** How long the happy jingle lasts (a little more than the 1.42s file), so the music stays paused for all of it. */
 export const JINGLE_MS = 1500
 
 interface AudioStore {
   muted: boolean
+  /** Master volume from 0 to 1, applied on top of each effect's and the soundtrack's own level. */
+  volume: number
+  setVolume: (volume: number) => void
   /** True while the soundtrack is paused to make room for a jingle. */
   musicHeld: boolean
+  /** True while the game is paused, which silences the soundtrack until it resumes. */
+  gamePaused: boolean
+  setGamePaused: (paused: boolean) => void
   toggleMuted: () => void
   /** Pauses the soundtrack for `ms` milliseconds, then lets it resume; a newer call restarts the wait. */
   holdMusic: (ms: number) => void
@@ -31,7 +49,19 @@ let releaseTimer: ReturnType<typeof setTimeout> | undefined
 
 export const useAudioStore = create<AudioStore>((set, get) => ({
   muted: readMuted(),
+  volume: readVolume(),
   musicHeld: false,
+  gamePaused: false,
+  setGamePaused: (gamePaused) => set({ gamePaused }),
+  setVolume: (volume) => {
+    const level = Math.min(1, Math.max(0, volume))
+    try {
+      window.localStorage.setItem(VOLUME_KEY, String(level))
+    } catch {
+      // Preference just won't persist.
+    }
+    set({ volume: level })
+  },
   holdMusic: (ms) => {
     clearTimeout(releaseTimer)
     set({ musicHeld: true })
@@ -54,7 +84,8 @@ const SfxContext = createContext<Play>(() => {})
 /** Loads every effect once (use-sound / Howler) and exposes `play(name)` to the tree. */
 export function SfxProvider({ children }: { children: ReactNode }) {
   const muted = useAudioStore((s) => s.muted)
-  const options = { soundEnabled: !muted, volume: 0.6 }
+  const volume = useAudioStore((s) => s.volume)
+  const options = { soundEnabled: !muted && volume > 0, volume: 0.6 * volume }
   const [pickup] = useSound('/sounds/pickup.wav', options)
   const [snap] = useSound('/sounds/snap.wav', options)
   const [buzz] = useSound('/sounds/buzz.wav', options)

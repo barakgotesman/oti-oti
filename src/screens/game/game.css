@@ -237,6 +237,49 @@
     font-size: 0.9rem;
     color: rgb(255 255 255 / 0.75);
   }
+  /* The pause window's picture: the cat watches a ball of wool roll to and fro; its head and eyes follow the ball. */
+  .pause-scene {
+    --roll: 130px;
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    box-sizing: border-box;
+    width: 270px;
+    height: 176px;
+    padding-top: 18px; /* room above the hat so its bell and the sway never touch the frame */
+  }
+  .pause-scene .mascot__head {
+    transform-box: fill-box;
+    transform-origin: 50% 90%;
+    animation: pause-sway 2.4s ease-in-out infinite alternate;
+  }
+  .pause-scene .mascot__eyes {
+    animation: pause-look 2.4s ease-in-out infinite alternate;
+  }
+  .pause-scene__ball,
+  .pause-scene__shadow {
+    position: absolute;
+    bottom: 4px;
+    left: calc(50% - var(--roll) / 2 - 15px); /* physical: the roll is mirrored-agnostic */
+  }
+  .pause-scene__ball {
+    width: 30px;
+    height: 30px;
+    animation: pause-roll 2.4s ease-in-out infinite alternate;
+  }
+  .pause-scene__ball .wool-icon {
+    width: 100%;
+    height: 100%;
+  }
+  .pause-scene__shadow {
+    bottom: 0;
+    width: 30px;
+    height: 7px;
+    background: rgb(0 0 0 / 0.4);
+    border-radius: 50%;
+    animation: pause-shadow 2.4s ease-in-out infinite alternate;
+  }
   /* The after-turn popup: sits beside the board on the mover's side (the cat left, the player right). */
   .after {
     --from: 24px;

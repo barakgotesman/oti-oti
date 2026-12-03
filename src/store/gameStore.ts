@@ -50,10 +50,16 @@ interface GameStore {
   startedAt: number
   /** When the game ended (ms since epoch), freezing the clock; null while it is still running. */
   endedAt: number | null
+  /** When the game was paused (ms since epoch); null while it runs. A paused game freezes the clock, the bot and the controls. */
+  pausedAt: number | null
 
   init: () => Promise<void>
   /** Dismisses the "who starts" announcement and lets the first turn begin. */
   beginPlay: () => void
+  /** Freezes the game (clock, bot thinking and every control) until `resume`. */
+  pause: () => void
+  /** Unfreezes the game, shifting the clock and the bot's think timer by the time spent paused. */
+  resume: () => void
   /** Starts the same setup again (the "new game" button of the game-over dialog). */
   rematch: () => void
   /** Ends the game right now (the "סיום משחק" button); the higher score wins. */
@@ -178,7 +184,7 @@ export const useGameStore = create<GameStore>((set, get) => {
   /** Whether a person (not a bot) is to move, i.e. the board and the controls are live. */
   const isMyTurn = (): boolean => {
     const { game, setup } = get()
-    return game !== null && game.status === 'playing' && !get().announcing && isHuman(setup, game.turn)
+    return game !== null && game.status === 'playing' && !get().announcing && isHuman(setup, game.turn) && get().pausedAt === null
   }
 
   const send = (move: Move): boolean => {
@@ -207,6 +213,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     rejectCount: 0,
     startedAt: Date.now(),
     endedAt: null,
+    pausedAt: null,
     ...idle,
 
     init: async () => {
@@ -235,13 +242,31 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     beginPlay: () => set({ announcing: false }),
 
+    pause: () => {
+      const { game, pausedAt, announcing } = get()
+      if (game === null || game.status !== 'playing' || announcing || pausedAt !== null) return
+      set({ pausedAt: Date.now() })
+    },
+
+    resume: () => {
+      const { pausedAt, startedAt, botThinkStart, game } = get()
+      if (pausedAt === null || game === null) return
+      const spent = Date.now() - pausedAt
+      set({
+        pausedAt: null,
+        startedAt: startedAt + spent,
+        botThinkStart: botThinkStart === null ? null : botThinkStart + spent,
+      })
+      persistGame(game, get().setup, get().startedAt)
+    },
+
     endGame: () => {
       const { game } = get()
       if (game === null || game.status === 'over') return
       epoch++ // a bot turn still in flight must not land after the game is over
       const over: GameState = { ...game, status: 'over' }
       wakeBot?.()
-      set({ game: over, botThinking: false, botThinkStart: null, endedAt: Date.now(), ...idle })
+      set({ game: over, botThinking: false, botThinkStart: null, endedAt: Date.now(), pausedAt: null, ...idle })
       persistGame(over, get().setup, get().startedAt)
     },
 
@@ -251,7 +276,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       const startedAt = Date.now()
       wakeBot?.()
       rememberSetup(setup)
-      set({ setup, game, lastEvent: null, announcing: true, botThinking: false, botThinkStart: null, startedAt, endedAt: null, ...idle })
+      set({ setup, game, lastEvent: null, announcing: true, botThinking: false, botThinkStart: null, startedAt, endedAt: null, pausedAt: null, ...idle })
       persistGame(game, setup, startedAt)
     },
 
@@ -360,12 +385,12 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     hurryBot: () => {
-      if (get().botThinking) wakeBot?.()
+      if (get().botThinking && get().pausedAt === null) wakeBot?.()
     },
 
     runBotTurn: async () => {
       const { game, dict, setup, botThinking, announcing } = get()
-      if (game === null || dict === null || botThinking || announcing) return
+      if (game === null || dict === null || botThinking || announcing || get().pausedAt !== null) return
       if (game.status !== 'playing') return
       const botConfig = botConfigFor(setup, game.turn)
       if (botConfig === null) return // a person is to move
@@ -381,17 +406,22 @@ export const useGameStore = create<GameStore>((set, get) => {
       const plan = planBotTurn(game, dict, botConfig, rng)
       const duration = thinkDuration(plan.candidates.length, botConfig, rng)
       set({ botThinkMs: duration })
+      // Polled rather than one long timeout, so pausing (which shifts `botThinkStart`) stops the clock.
       await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, Math.max(0, duration - (Date.now() - started)))
-        wakeBot = () => {
-          clearTimeout(timer)
+        const finish = () => {
+          clearInterval(timer)
           resolve()
         }
+        const timer = setInterval(() => {
+          const { pausedAt, botThinkStart } = get()
+          if (pausedAt === null && Date.now() - (botThinkStart ?? started) >= duration) finish()
+        }, 100)
+        wakeBot = finish
       })
       wakeBot = null
       if (startedIn !== epoch) return
 
-      const elapsed = Math.min(botConfig.thinkingTimeMs, Date.now() - started)
+      const elapsed = Math.min(botConfig.thinkingTimeMs, Date.now() - (get().botThinkStart ?? started))
       const current = get().game ?? game
       const move = decideBotMove(current, plan, botConfig, elapsed, rng)
       // Should a bot ever choose a move the rules refuse, it passes instead of leaving the game stuck.

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { VolumeSlider } from '@/ui/VolumeSlider'
 import { useNavigate } from 'react-router'
 import { useAudioStore, useSfx } from '../../audio/sfx'
 import { useGameStore } from '../../store/gameStore'
@@ -98,6 +99,7 @@ export function MainMenuScreen() {
           <button className="menu__key" onClick={toggleMuted} aria-pressed={muted}>
             {muted ? '🔇 צליל כבוי' : '🔊 צליל פועל'}
           </button>
+          <VolumeSlider />
         </div>
       </nav>
 
