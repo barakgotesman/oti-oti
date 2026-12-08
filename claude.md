@@ -202,8 +202,6 @@ The game ships data derived from copyleft sources, so the public site must credi
 |---|---|---|---|
 | **Hspell 1.4** (Nadav Har'El, Dan Kenigsberg) | Word list → `src/data/dictionary.json` | **AGPL-3.0** | Keep copyright/license notice; offer the corresponding source to every user of the web app (so the game code is published under AGPL too) |
 | **FrequencyWords** by Hermit Dave (OpenSubtitles-derived), `content/2018/he` | Frequency tiers | **CC BY-SA 4.0** (content) | Attribute; share derived data under the same license |
-| **Heebo**, **Secular One** (Google Fonts) | Typography | SIL OFL 1.1 | Credit; OFL fonts may not be sold standalone |
-| React, Vite, Tailwind CSS, Zustand, dnd-kit, use-sound / Howler.js | App code | MIT | Keep license notices (bundled automatically in `package-lock` deps) |
 | **Bonus (בונוס)**, Matach 1993 | Inspiration only (layout, theme) | Copyrighted | Do not ship its screenshots, sprites or sounds. `src/refs/` is local reference material and stays git-ignored. Say it is an independent tribute, not affiliated |
 | Sound effects, pixel sprites, tile art | In-game assets | Original, made for this project (`scripts/generate_sounds.py`, `src/ui/PixelIcon.tsx`) | None |
 | **"Tile-Clack Heist"** soundtrack (`public/music/soundtrack.mp3`) | Looping background music | Generated with **Suno** for this project | Follow Suno's terms: commercial use needs a paid plan active when the track was generated; credit Suno in the credits dialog |

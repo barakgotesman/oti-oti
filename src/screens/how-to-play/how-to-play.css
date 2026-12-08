@@ -33,7 +33,7 @@
     margin: 0;
     scroll-margin-top: 80px;
   }
-  /* Fixed table of contents on the start (right, in RTL) side; hidden when the screen is too narrow to fit it beside the guide. */
+  /* Fixed table of contents on the start (right, in RTL) side; the guide shifts aside on laptop widths and the contents hide on narrow screens. */
   .howto__toc {
     position: fixed;
     z-index: 4;
@@ -76,9 +76,20 @@
     font-weight: 700;
     text-align: center;
   }
-  @media (max-width: 1240px) {
+  /* Too narrow to centre the guide beside the contents: push the guide away from them so they never overlap. */
+  @media (max-width: 1400px) {
+    .howto__content {
+      margin-inline-start: 260px;
+      margin-inline-end: 14px;
+    }
+  }
+  /* Too narrow even for that: drop the contents and centre the guide again. */
+  @media (max-width: 1000px) {
     .howto__toc {
       display: none;
+    }
+    .howto__content {
+      margin-inline: auto;
     }
   }
   .howto__body {

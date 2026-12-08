@@ -20,7 +20,7 @@ const CREDITS: readonly CreditEntry[] = [
     name: 'Hspell 1.4 — נדב הראל ודן קניגסברג',
     what: 'מילון המילים בעברית (רשימת המילים נוצרה ממנו)',
     license: 'AGPL-3.0',
-    href: 'https://hspell.ivrix.org.il/',
+    href: 'http://hspell.ivrix.org.il/',
   },
   {
     name: 'FrequencyWords — Hermit Dave (מבוסס OpenSubtitles)',
@@ -29,24 +29,15 @@ const CREDITS: readonly CreditEntry[] = [
     href: 'https://github.com/hermitdave/FrequencyWords',
   },
   {
-    name: 'Heebo ו-Secular One',
-    what: 'גופנים (Google Fonts)',
-    license: 'SIL OFL 1.1',
-    href: 'https://fonts.google.com/',
-  },
-  {
     name: 'Tile-Clack Heist — פס הקול של המשחק',
     what: 'מוזיקת רקע שנוצרה ב-Suno במיוחד לפרויקט',
     license: 'נוצרה בתוכנית מנוי של Suno (שימוש לפי תנאי Suno)',
     href: 'https://suno.com/',
   },
-  {
-    name: 'React, Vite, Tailwind CSS, Zustand, dnd-kit, use-sound / Howler.js',
-    what: 'ספריות הקוד שהמשחק בנוי עליהן',
-    license: 'MIT',
-    href: 'https://github.com/barakgotesman/oti-oti/blob/master/package.json',
-  },
 ]
+
+/** Wikipedia page of the 1993 game "Bonus" that inspired this one. */
+const BONUS_URL = 'https://he.wikipedia.org/wiki/%D7%91%D7%95%D7%A0%D7%95%D7%A1_(%D7%9E%D7%A9%D7%97%D7%A7_%D7%9E%D7%97%D7%A9%D7%91)'
 
 interface CreditsDialogProps {
   onClose: () => void
@@ -79,7 +70,10 @@ export function CreditsDialog({ onClose }: CreditsDialogProps) {
         <div className="win__body flex flex-col gap-4 text-sm leading-relaxed">
           <p>
             <strong className="font-display text-base text-gold">אותי אותי</strong> היא מחווה למשחק המילים
-            "בונוס" (מטח, 1993). זהו פרויקט עצמאי, ואינו קשור ליוצרי המשחק המקורי.
+            <a className="font-bold text-gold underline" href={BONUS_URL} target="_blank" rel="noopener noreferrer">
+              "בונוס"
+            </a>{' '}
+            (מטח, 1993), עם כמה טוויסטים משלה. זהו פרויקט עצמאי, ואינו קשור ליוצרי המשחק המקורי.
           </p>
 
           <ul className="flex flex-col gap-3">

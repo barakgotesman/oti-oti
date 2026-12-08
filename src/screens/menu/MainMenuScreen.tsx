@@ -53,7 +53,6 @@ export function MainMenuScreen() {
         {store.loadError && <p className="text-bad">טעינת המילון נכשלה: {store.loadError}</p>}
 
         <p className="mt-2 text-xs text-white/80">
-          גרסת POC · בהשראת המשחק "בונוס" מ-1993 ·{' '}
           <button className="underline" onClick={() => setShowCredits(true)}>
             קרדיטים ורישיונות
           </button>{' '}
