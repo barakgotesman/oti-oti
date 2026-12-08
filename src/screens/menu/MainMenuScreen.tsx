@@ -5,6 +5,7 @@ import { useAudioStore, useSfx } from '../../audio/sfx'
 import { useGameStore } from '../../store/gameStore'
 import type { GameSetup } from '../../store/setup'
 import { CreditsDialog, SOURCE_URL } from '../../ui/CreditsDialog'
+import { GithubIcon } from '../../ui/GithubIcon'
 import { BigLogo } from './BigLogo'
 import { PlayerSetupDialog } from './PlayerSetupDialog'
 import { TitleBoard } from './TitleBoard'
@@ -49,6 +50,10 @@ export function MainMenuScreen() {
         <BigLogo idle />
         <p className="font-display text-4xl text-white [text-shadow:3px_3px_0_#000]">משחק מילים</p>
         <p className="max-w-sm text-lg text-white/90">בונים שורות, צוברים בונוס, גונבים מילים.</p>
+        <p className="max-w-md text-base text-white/80">
+          קרב מילים לשניים: מסדרים אותיות לשורות, פוגעים במשבצות הבונוס וממלאים את הקופה. ומילה של היריב שמצאה חן בעיניכם? מוסיפים לה
+          אותיות, מערבבים וגונבים אותה. מול חבר או מול חתול ערמומי.
+        </p>
 
         {store.loadError && <p className="text-bad">טעינת המילון נכשלה: {store.loadError}</p>}
 
@@ -58,7 +63,7 @@ export function MainMenuScreen() {
           </button>{' '}
           ·{' '}
           <a className="underline" href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
-            קוד המקור
+            <GithubIcon /> קוד המקור
           </a>
         </p>
       </div>

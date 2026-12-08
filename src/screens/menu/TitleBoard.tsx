@@ -1,43 +1,24 @@
 import { useMemo } from 'react'
 import { GRID_SIZE, isPedestal, isPlayable, premiumAt, randomLayout } from '../../engine/constants'
 import { mulberry32 } from '../../engine/rng'
-import { tileFor } from '../../engine/tiles'
-import type { Tile } from '../../engine/types'
-import { PixelIcon } from '../../ui/PixelIcon'
-import { TileView } from '../../ui/Tile'
-
-/**
- * The crossword shown on the title-screen board. Coordinates are the real board's (the core is rows and
- * columns 1..10) and every word covers or crosses one of the four centre stars, like a real opening.
- */
-const ART_WORDS: ReadonlyArray<{ word: string; row: number; col: number; dir: 'across' | 'down'; tone: 'silver' | 'bot' }> = [
-  { word: 'בונוס', row: 5, col: 2, dir: 'across', tone: 'silver' },
-  { word: 'הבל', row: 4, col: 2, dir: 'down', tone: 'bot' },
-  { word: 'אמנה', row: 3, col: 4, dir: 'down', tone: 'bot' },
-  { word: 'אותי', row: 3, col: 4, dir: 'across', tone: 'silver' },
-  { word: 'סוס', row: 5, col: 6, dir: 'down', tone: 'bot' },
-  { word: 'סוף', row: 7, col: 6, dir: 'across', tone: 'silver' },
-]
+import { ART_MOVES, ART_PLACEMENTS } from './titleBoardArt'
+import { TitleBoardCell } from './TitleBoardCell'
+import { useTitleBoardPlayback } from './useTitleBoardPlayback'
 
 /**
  * The title-screen board art: the same board the game uses (framed 10x10 core, thick bevels, centre
- * stars, bonus pedestals poking out past the border) with a crossword on it. The pedestals come from the
- * game's own random layout generator, so the board looks a little different on every visit.
+ * stars, bonus pedestals poking out past the border). The pedestals come from the game's own random layout
+ * generator, so the board looks a little different on every visit. A demo game is played on it in a loop
+ * (see `useTitleBoardPlayback`): each move drops a whole word on the board with the real game's own effects
+ * (tiles drop, the word's squares flash, the new tiles get the "last move" outline) and pops its score.
  */
 export function TitleBoard() {
   const layout = useMemo(() => randomLayout(mulberry32((Math.random() * 2 ** 32) >>> 0)), [])
-  const crossword = useMemo(() => {
-    const cells = new Map<string, { tile: Tile; tone: 'silver' | 'bot' }>()
-    let id = 0
-    for (const { word, row, col, dir, tone } of ART_WORDS) {
-      Array.from(word).forEach((letter, i) => {
-        const r = dir === 'down' ? row + i : row
-        const c = dir === 'across' ? col + i : col
-        cells.set(`${r},${c}`, { tile: tileFor(letter, id++), tone })
-      })
-    }
-    return cells
-  }, [])
+  const played = useTitleBoardPlayback()
+
+  const onBoard = new Map(ART_PLACEMENTS.filter((p) => p.move < played).map((p) => [p.key, p]))
+  const latest = played > 0 ? ART_MOVES[played - 1] : null
+  const fired = new Set(latest?.keys)
 
   return (
     <div className="menu__art" aria-hidden="true">
@@ -47,17 +28,23 @@ export function TitleBoard() {
           const row = Math.floor(i / GRID_SIZE)
           const col = i % GRID_SIZE
           if (!isPlayable(layout, row, col)) return null
+          const key = `${row},${col}`
           const premium = premiumAt(layout, row, col)
-          const entry = crossword.get(`${row},${col}`)
-          const kind = isPedestal(layout, row, col) ? 'cell--pedestal' : premium === 'START' ? 'cell--start' : ''
+          const placed = onBoard.get(key)
+          const popup = latest !== null && latest.anchor === key
           return (
-            <div key={`${row},${col}`} className={`cell ${kind}`} style={{ gridRow: row + 1, gridColumn: col + 1 }}>
-              {entry ? (
-                <TileView tile={entry.tile} tone={entry.tone} />
-              ) : premium ? (
-                <PixelIcon kind={premium} className="cell__icon" />
-              ) : null}
-            </div>
+            <TitleBoardCell
+              key={key}
+              row={row}
+              col={col}
+              kind={isPedestal(layout, row, col) ? 'cell--pedestal' : premium === 'START' ? 'cell--start' : ''}
+              premium={premium}
+              placed={placed}
+              fired={fired.has(key)}
+              last={placed !== undefined && placed.move === played - 1}
+              score={popup ? latest.score : null}
+              move={popup ? played : 0}
+            />
           )
         })}
       </div>

@@ -41,12 +41,18 @@
     inset-inline-start: 20px;
     width: 220px;
     margin: 0;
+    /* Never taller than the space below the bar, so a short laptop screen scrolls the list instead of cutting it off. */
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 88px - 16px);
   }
   .howto__toc-list {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    min-height: 0;
     padding: 8px;
+    overflow-y: auto;
   }
   .howto__toc-link {
     display: flex;

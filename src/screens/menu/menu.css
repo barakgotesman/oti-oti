@@ -301,11 +301,9 @@
     position: absolute;
     left: 2vw;
     top: calc((100% - var(--strip-h)) / 2);
-    /* Tilted board: translateZ(0) and will-change give it its own graphics layer, so the browser filters the
-       rotated edges (smooth) instead of drawing them as stair-steps. */
-    transform: translateY(-50%) rotate(-12deg) translateZ(0);
-    will-change: transform;
-    backface-visibility: hidden;
+    /* Tilted board. Deliberately NOT promoted to its own layer (no will-change / translateZ): the board changes
+       every move, and a rotated layer is fully re-rasterised on each change, which made the demo hitch. */
+    transform: translateY(-50%) rotate(-12deg);
     pointer-events: none;
   }
   /* The bonus icons are crisp pixel art when upright, which looks jagged once tilted: let them anti-alias here. */
@@ -314,5 +312,19 @@
   }
   .menu__art .cell__icon {
     image-rendering: auto;
+  }
+  /* The score of a word just "played" on the title board floats up from its last tile. */
+  .menu__score {
+    position: absolute;
+    inset-inline: -0.5em;
+    top: 0;
+    z-index: 3;
+    font-family: var(--font-display);
+    font-size: calc(var(--cell) * 0.8);
+    line-height: 1;
+    text-align: center;
+    color: var(--color-gold-light);
+    text-shadow: 2px 2px 0 #000;
+    pointer-events: none;
   }
 }

@@ -1,5 +1,6 @@
 import type { GameEvent } from '../../../engine/types'
 import { SOURCE_URL } from '../../../ui/CreditsDialog'
+import { GithubIcon } from '../../../ui/GithubIcon'
 import { PixelIcon } from '../../../ui/PixelIcon'
 import { LEGEND } from '../../../ui/premiums'
 import { describeEvent } from '../describeEvent'
@@ -68,7 +69,7 @@ export function InfoDialog({ log, names, onCredits, onHowTo, onClose }: InfoDial
         </button>{' '}
         ·{' '}
         <a className="underline" href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
-          קוד המקור
+          <GithubIcon /> קוד המקור
         </a>
       </p>
     </Modal>

@@ -1,3 +1,4 @@
+import { GithubIcon } from './GithubIcon'
 import { useEscape } from './useEscape'
 import { winClass } from './winThemes'
 
@@ -95,7 +96,7 @@ export function CreditsDialog({ onClose }: CreditsDialogProps) {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <a className="btn btn--grey" href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
-              קוד המקור ב-GitHub
+              <GithubIcon /> קוד המקור ב-GitHub
             </a>
             <button className="btn btn--go" onClick={onClose}>
               סגור
